@@ -11,7 +11,10 @@ import {
   normalizeOrigExplanation,
   stripLiteratureLine,
 } from '../../tools/build-questions.js';
-import { loadTestQuestions } from '../helpers/load-test-questions.js';
+import {
+  buildDeterministicFixtureQuestions,
+  loadTestQuestions,
+} from '../helpers/load-test-questions.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -300,74 +303,72 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
     }
   });
 
-  it('Check 4: Schema, syllabus-alignment & pedagogical invariants (DATA-01..DATA-05)', () => {
+  function assertCatalogInvariants(questions, label) {
     const validCategories = new Set(VALID_CATEGORIES);
     const validDomains = new Set(VALID_DOMAINS);
     const domainCounts = Object.fromEntries(VALID_DOMAINS.map((d) => [d, 0]));
     const clusterCounts = {};
-    const demoDomains = new Set(demoPayload.questions.map((q) => q.domain));
-    for (const dom of VALID_DOMAINS) {
-      assert.ok(demoDomains.has(dom), `Demo catalog must include domain: ${dom}`);
-    }
-
     const seenIds = new Set();
     const obsoleteRe =
       /אבירם|קירקפטריק|סימפסון|תקשורת מקרבת|הגישה המוטיבציונית|148\/2018|148\/18/;
     let prevNum = 0;
 
-    runtimeQuestions.forEach((q) => {
-      assert.match(q.id, /^q_\d{3,4}$/, `Invalid ID format: ${q.id}`);
+    questions.forEach((q) => {
+      assert.match(q.id, /^q_\d{3,4}$/, `[${label}] Invalid ID format: ${q.id}`);
       const num = Number(q.id.slice(2));
-      assert.ok(num > prevNum, `IDs not in ascending order at ${q.id} (prev ${prevNum})`);
+      assert.ok(num > prevNum, `[${label}] IDs not in ascending order at ${q.id} (prev ${prevNum})`);
       prevNum = num;
-      assert.strictEqual(seenIds.has(q.id), false, `Duplicate ID: ${q.id}`);
+      assert.strictEqual(seenIds.has(q.id), false, `[${label}] Duplicate ID: ${q.id}`);
       seenIds.add(q.id);
 
-      assert.ok(validCategories.has(q.category), `Invalid category on ${q.id}: ${q.category}`);
-      assert.ok(validDomains.has(q.domain), `Invalid domain on ${q.id}: ${q.domain}`);
+      assert.ok(
+        validCategories.has(q.category),
+        `[${label}] Invalid category on ${q.id}: ${q.category}`
+      );
+      assert.ok(validDomains.has(q.domain), `[${label}] Invalid domain on ${q.id}: ${q.domain}`);
       assert.ok(
         VALID_CLUSTERS_BY_DOMAIN[q.domain]?.has(q.cluster),
-        `Invalid cluster "${q.cluster}" for domain "${q.domain}" on ${q.id}`
+        `[${label}] Invalid cluster "${q.cluster}" for domain "${q.domain}" on ${q.id}`
       );
       domainCounts[q.domain] += 1;
       const clusterKey = `${q.domain}::${q.cluster}`;
       clusterCounts[clusterKey] = (clusterCounts[clusterKey] || 0) + 1;
       assert.ok(
         Array.isArray(q.options) && q.options.length >= 3 && q.options.length <= 4,
-        `Options count out of range on ${q.id}`
+        `[${label}] Options count out of range on ${q.id}`
       );
       const uniqueOptions = new Set(q.options);
       assert.strictEqual(
         uniqueOptions.size,
         q.options.length,
-        `Duplicate option text inside ${q.id}`
+        `[${label}] Duplicate option text inside ${q.id}`
       );
 
       assert.ok(
         Number.isInteger(q.correctIndex) &&
           q.correctIndex >= 0 &&
           q.correctIndex < q.options.length,
-        `Invalid correctIndex on ${q.id}`
+        `[${label}] Invalid correctIndex on ${q.id}`
       );
 
       assert.strictEqual(
         obsoleteRe.test(`${q.question} ${q.options.join(' ')}`),
         false,
-        `Obsolete-syllabus term found in active question ${q.id}`
+        `[${label}] Obsolete-syllabus term found in active question ${q.id}`
       );
 
       assert.ok(
         q.detailedExplanation.includes('הרציונל'),
-        `Missing pedagogical rationale header on ${q.id}`
+        `[${label}] Missing pedagogical rationale header on ${q.id}`
       );
       assert.ok(
         q.detailedExplanation.includes('ניתוח המסיחים'),
-        `Missing distractor breakdown header on ${q.id}`
+        `[${label}] Missing distractor breakdown header on ${q.id}`
       );
       assert.strictEqual(
         /•\s*(מקור בספרות|עיגון בספרות)/.test(q.detailedExplanation),
         false,
-        `Unstripped literature source line on ${q.id}`
+        `[${label}] Unstripped literature source line on ${q.id}`
       );
     });
 
@@ -376,7 +377,7 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
     VALID_DOMAINS.forEach((dom, i) => {
       assert.ok(
         domainCounts[dom] >= blueprintMins[i],
-        `Domain "${dom}" has ${domainCounts[dom]} items, below blueprint quota ${blueprintMins[i]}`
+        `[${label}] Domain "${dom}" has ${domainCounts[dom]} items, below blueprint quota ${blueprintMins[i]}`
       );
     });
 
@@ -386,9 +387,23 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
         const count = clusterCounts[`${dom}::${cl}`] || 0;
         assert.ok(
           count >= 10,
-          `Cluster "${dom} :: ${cl}" has only ${count} active items (minimum required: 10)`
+          `[${label}] Cluster "${dom} :: ${cl}" has only ${count} active items (minimum required: 10)`
         );
       }
     }
+  }
+
+  it('Check 4: Schema, syllabus-alignment & pedagogical invariants (DATA-01..DATA-05)', () => {
+    const demoDomains = new Set(demoPayload.questions.map((q) => q.domain));
+    for (const dom of VALID_DOMAINS) {
+      assert.ok(demoDomains.has(dom), `Demo catalog must include domain: ${dom}`);
+    }
+    assertCatalogInvariants(runtimeQuestions, 'runtimeCatalog');
+  });
+
+  it('Check 5: Deterministic CI fallback fixture matches active catalog schema, totals, domains & clusters', () => {
+    const fixtureQuestions = buildDeterministicFixtureQuestions();
+    assert.equal(fixtureQuestions.length, TOTAL_CATALOG_QUESTIONS);
+    assertCatalogInvariants(fixtureQuestions, 'ciFallbackFixture');
   });
 });

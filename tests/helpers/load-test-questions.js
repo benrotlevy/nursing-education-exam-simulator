@@ -1,21 +1,25 @@
 /**
  * Test Catalog Loader (`tests/helpers/load-test-questions.js`)
  *
- * Loads the real 1,079-question catalog when available locally (`app/data/questions.json`
+ * Loads the real active-catalog (510-question) dataset when available locally (`app/data/questions.json`
  * or decrypted from `app/data/questions.enc.json` via `.secrets/catalog-key.json` /
- * `CATALOG_KEY_BASE64`), and falls back to a deterministic 1,079-question fixture
- * matching exact schema, category, and source distributions when running in CI.
+ * `CATALOG_KEY_BASE64`), and falls back to a deterministic 510-question fixture
+ * matching exact schema, category, domain, cluster, and source distributions when running in CI.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CATEGORIES } from '../../app/js/config.js';
+import { CATEGORIES, EXAM_DOMAINS } from '../../app/js/config.js';
 import { decryptCatalogPayload } from '../../app/js/services/catalog-crypto.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '../..');
+
+const ALL_CLUSTERS = EXAM_DOMAINS.flatMap((d) =>
+  (d.clusters || []).map((c) => ({ domain: d.name, cluster: c.name }))
+);
 
 const SOURCE_DISTRIBUTION = [
   ['מבחן מסכם בהדרכה קלינית 2023 (הדסה/העברית)', 97, false],
@@ -28,7 +32,11 @@ const SOURCE_DISTRIBUTION = [
   ['שחזור הדרכה קלינית 23/12/25', 22, false],
   ['שחזור מבחן מתכונת בית חולים מאיר 18.11.2020', 17, true],
   ['שחזור ממשלתי 2024 - מסמך ערעור', 16, false],
+  ['תרגול ממוקד — Smith (2015): מנהיגות וחונכות', 14, false],
+  ['תרגול ממוקד — Smith (2015): שדה קליני וצוות בין-מקצועי', 13, false],
+  ['תרגול ממוקד — Smith (2015): שיטות ותיאוריות הוראה', 10, false],
   ['שחזור מבחן בהדרכה קלינית2019', 8, true],
+  ['תרגול ממוקד — Smith (2015): אתיקה, יושרה והערכה', 6, false],
   ['שחזור מבחן מאי 2025', 5, false],
   ['שחזור מבחן אמצע 06.05.2025', 4, false],
   ['שחזור מבחן אמצע ומאי 2025', 3, false],
@@ -38,7 +46,7 @@ const SOURCE_DISTRIBUTION = [
 
 let cachedQuestions = null;
 
-function buildDeterministicFixtureQuestions() {
+export function buildDeterministicFixtureQuestions() {
   const result = [];
   let idx = 0;
 
@@ -46,10 +54,13 @@ function buildDeterministicFixtureQuestions() {
     for (let i = 0; i < count; i++) {
       const id = `q_${String(idx + 1).padStart(3, '0')}`;
       const category = CATEGORIES[idx % CATEGORIES.length];
+      const { domain, cluster } = ALL_CLUSTERS[idx % ALL_CLUSTERS.length];
       const item = {
         id,
         source,
         category,
+        domain,
+        cluster,
         question: `שאלה לדוגמה מספר ${idx + 1} בנושא ${category} (${source})`,
         options: [
           `אפשרות א עבור שאלה ${idx + 1}`,
@@ -80,6 +91,10 @@ function buildDeterministicFixtureQuestions() {
 }
 
 export async function loadTestQuestions() {
+  if (process.env.FORCE_CI_FIXTURE === '1') {
+    return buildDeterministicFixtureQuestions();
+  }
+
   if (cachedQuestions) {
     return cachedQuestions;
   }
