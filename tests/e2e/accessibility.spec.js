@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { TOTAL_CATALOG_QUESTIONS } from '../../app/js/config.js';
 import { loadTestCatalogKey } from '../helpers/load-test-questions.js';
 
 const TEST_CATALOG_KEY = loadTestCatalogKey();
@@ -38,7 +39,9 @@ test.describe('A11Y-02: Full Keyboard-Only Navigation Workflow (E2E)', () => {
     }, TEST_CATALOG_KEY);
 
     await page.goto('/');
-    await expect(page.locator('#totalQuestionsHeader')).toContainText('מאגר פעיל: 1079');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      `מאגר פעיל: ${TOTAL_CATALOG_QUESTIONS}`
+    );
 
     // 1. Navigate to and select 10-question option using keyboard
     // Focus the category selector and Tab toward the question count option

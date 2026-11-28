@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TOTAL_CATALOG_QUESTIONS } from '../../app/js/config.js';
 import {
   VALID_CATEGORIES,
   normalizeOrigExplanation,
@@ -179,30 +180,40 @@ function renderExplanationHTML(q) {
 describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () => {
   it('Check 1: Demo & encrypted catalog integrity plus 1-to-1 source equivalence when local plaintext exists', () => {
     assert.equal(demoPayload.demo, true);
-    assert.equal(demoPayload.totalCatalogQuestions, 1079);
+    assert.equal(demoPayload.totalCatalogQuestions, TOTAL_CATALOG_QUESTIONS);
     assert.equal(demoPayload.totalQuestions, 10);
     assert.equal(demoPayload.questions.length, 10);
 
     assert.equal(encryptedEnvelope.version, 1);
     assert.equal(encryptedEnvelope.alg, 'AES-256-GCM');
-    assert.equal(encryptedEnvelope.totalQuestions, 1079);
+    assert.equal(encryptedEnvelope.totalQuestions, TOTAL_CATALOG_QUESTIONS);
     assert.ok(typeof encryptedEnvelope.iv === 'string' && encryptedEnvelope.iv.length >= 16);
     assert.ok(
       typeof encryptedEnvelope.ciphertext === 'string' && encryptedEnvelope.ciphertext.length > 1000
     );
 
-    assert.equal(runtimeQuestions.length, 1079);
+    assert.equal(runtimeQuestions.length, TOTAL_CATALOG_QUESTIONS);
 
     if (!hasLocalPlaintextCatalogs) {
       return;
     }
 
     assert.equal(runtimePayload.schemaVersion, 2);
-    assert.equal(runtimePayload.totalQuestions, 1079);
+    assert.equal(runtimePayload.totalQuestions, TOTAL_CATALOG_QUESTIONS);
     assert.equal(sourceQuestions.length, 1079);
 
-    for (let i = 0; i < sourceQuestions.length; i++) {
-      const src = sourceQuestions[i];
+    for (const q of sourceQuestions) {
+      assert.ok(
+        q.syllabusStatus === 'active' || q.syllabusStatus === 'legacy',
+        `Expected valid syllabusStatus on ${q.id}, got ${q.syllabusStatus}`
+      );
+    }
+
+    const activeSourceQuestions = sourceQuestions.filter((q) => q.syllabusStatus !== 'legacy');
+    assert.equal(activeSourceQuestions.length, TOTAL_CATALOG_QUESTIONS);
+
+    for (let i = 0; i < activeSourceQuestions.length; i++) {
+      const src = activeSourceQuestions[i];
       const dst = runtimeQuestions[i];
 
       assert.strictEqual(dst.id, src.id, `ID mismatch at index ${i}`);
@@ -264,7 +275,7 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
     }
   });
 
-  it('Check 3: Byte-for-byte UI rendered output equivalence (renderExplanationHTML) across all 1,079 questions', () => {
+  it('Check 3: Byte-for-byte UI rendered output equivalence (renderExplanationHTML) across all active questions', () => {
     if (!hasLocalPlaintextCatalogs) {
       for (const q of [...runtimeQuestions, ...demoPayload.questions]) {
         const html = renderExplanationHTML(q);
@@ -273,24 +284,30 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
       return;
     }
 
-    for (let i = 0; i < sourceQuestions.length; i++) {
-      const srcHtml = renderExplanationHTML(sourceQuestions[i]);
+    const activeSourceQuestions = sourceQuestions.filter((q) => q.syllabusStatus !== 'legacy');
+    for (let i = 0; i < activeSourceQuestions.length; i++) {
+      const srcHtml = renderExplanationHTML(activeSourceQuestions[i]);
       const dstHtml = renderExplanationHTML(runtimeQuestions[i]);
       assert.strictEqual(
         dstHtml,
         srcHtml,
-        `Rendered explanation HTML differs on question ${sourceQuestions[i].id}`
+        `Rendered explanation HTML differs on question ${activeSourceQuestions[i].id}`
       );
     }
   });
 
-  it('Check 4: Schema & pedagogical invariants (DATA-01..DATA-05)', () => {
+  it('Check 4: Schema, syllabus-alignment & pedagogical invariants (DATA-01..DATA-05)', () => {
     const validCategories = new Set(VALID_CATEGORIES);
     const seenIds = new Set();
+    const obsoleteRe =
+      /אבירם|קירקפטריק|סימפסון|תקשורת מקרבת|הגישה המוטיבציונית|148\/2018|148\/18/;
+    let prevNum = 0;
 
-    runtimeQuestions.forEach((q, idx) => {
-      const expectedId = `q_${String(idx + 1).padStart(3, '0')}`;
-      assert.strictEqual(q.id, expectedId, `Non-sequential ID at index ${idx}: ${q.id}`);
+    runtimeQuestions.forEach((q) => {
+      assert.match(q.id, /^q_\d{3,4}$/, `Invalid ID format: ${q.id}`);
+      const num = Number(q.id.slice(2));
+      assert.ok(num > prevNum, `IDs not in ascending order at ${q.id} (prev ${prevNum})`);
+      prevNum = num;
       assert.strictEqual(seenIds.has(q.id), false, `Duplicate ID: ${q.id}`);
       seenIds.add(q.id);
 
@@ -311,6 +328,12 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
           q.correctIndex >= 0 &&
           q.correctIndex < q.options.length,
         `Invalid correctIndex on ${q.id}`
+      );
+
+      assert.strictEqual(
+        obsoleteRe.test(`${q.question} ${q.options.join(' ')}`),
+        false,
+        `Obsolete-syllabus term found in active question ${q.id}`
       );
 
       assert.ok(

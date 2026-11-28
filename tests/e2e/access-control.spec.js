@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { TOTAL_CATALOG_QUESTIONS } from '../../app/js/config.js';
 import { loadTestCatalogKey } from '../helpers/load-test-questions.js';
 
 const TEST_CATALOG_KEY = loadTestCatalogKey();
@@ -256,7 +257,7 @@ test.describe('ACCESS-CONTROL E2E: Demo Mode, Telegram Approval Request & Encryp
     await expect(page.locator('#totalQuestionsHeader')).toContainText('מצב הדגמה: 10 שאלות פתוחות');
     const demoBanner = page.locator('#demoModeBanner');
     await expect(demoBanner).toBeVisible();
-    await expect(demoBanner).toContainText('מצב הדגמה (10 מתוך 1079');
+    await expect(demoBanner).toContainText(`מצב הדגמה (10 מתוך ${TOTAL_CATALOG_QUESTIONS}`);
 
     // Verify source/category selectors, Saved Exams lock controls, and >10 question radios are locked in Demo Mode
     await expect(page.locator('#examSourceSelect')).toBeDisabled();
@@ -342,7 +343,9 @@ test.describe('ACCESS-CONTROL E2E: Demo Mode, Telegram Approval Request & Encryp
     });
 
     await page.evaluate(() => window.__E2E_SWITCH_USER__('admin'));
-    await expect(page.locator('#totalQuestionsHeader')).toContainText('מאגר פעיל: 1079');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      `מאגר פעיל: ${TOTAL_CATALOG_QUESTIONS}`
+    );
     const adminFlashes = await page.evaluate(() => {
       window.__E2E_OBS__?.disconnect();
       return window.__E2E_PENDING_FLASHES__;
@@ -406,7 +409,9 @@ test.describe('ACCESS-CONTROL E2E: Demo Mode, Telegram Approval Request & Encryp
     });
 
     await page.locator('#btnGoogleSignIn').click();
-    await expect(page.locator('#totalQuestionsHeader')).toContainText('מאגר פעיל: 1079');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      `מאגר פעיל: ${TOTAL_CATALOG_QUESTIONS}`
+    );
     await expect(page.locator('#appGlobalToast')).toContainText('מסנכרן עם הענן');
     const studentFlashes = await page.evaluate(() => {
       window.__E2E_OBS__?.disconnect();
@@ -481,7 +486,9 @@ test.describe('ACCESS-CONTROL E2E: Demo Mode, Telegram Approval Request & Encryp
     await adminDialog.locator('#adminSaveCatalogKeyBtn').click();
 
     // All 1,079 questions unlock immediately for Admin and settings section stays open for Telegram link
-    await expect(page.locator('#totalQuestionsHeader')).toContainText('מאגר פעיל: 1079');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      `מאגר פעיל: ${TOTAL_CATALOG_QUESTIONS}`
+    );
     await expect(demoBanner).toBeHidden();
     await expect(adminDialog.locator('#adminTelegramUrlInput')).toBeVisible();
 
@@ -519,7 +526,9 @@ test.describe('ACCESS-CONTROL E2E: Demo Mode, Telegram Approval Request & Encryp
         updatedAt: '2026-11-17T08:05:00.000Z',
       });
     });
-    await expect(page.locator('#totalQuestionsHeader')).toContainText('מאגר פעיל: 1079');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      `מאגר פעיל: ${TOTAL_CATALOG_QUESTIONS}`
+    );
     await expect(page.locator('#appGlobalToast')).toContainText('אושרת!');
     await expect(demoBanner).toBeHidden();
 
@@ -531,7 +540,9 @@ test.describe('ACCESS-CONTROL E2E: Demo Mode, Telegram Approval Request & Encryp
     await context.setOffline(true);
     try {
       await page.reload();
-      await expect(page.locator('#totalQuestionsHeader')).toContainText('מאגר פעיל: 1079');
+      await expect(page.locator('#totalQuestionsHeader')).toContainText(
+        `מאגר פעיל: ${TOTAL_CATALOG_QUESTIONS}`
+      );
       await expect(demoBanner).toBeHidden();
     } finally {
       await context.setOffline(false);

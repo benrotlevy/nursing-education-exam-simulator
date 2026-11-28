@@ -66,4 +66,31 @@ describe('app/js/services/question-repository.js & tools/build-questions.js', ()
       /Invalid category on q_001/
     );
   });
+
+  it('compileQuestionsDataset filters out syllabusStatus: legacy items and preserves legacyRescue flag', () => {
+    const base = {
+      source: 'test',
+      category: 'תיאוריות למידה ולמידת מבוגרים',
+      question: 'שאלה תקינה לבדיקה?',
+      options: ['א', 'ב', 'ג', 'ד'],
+      correctIndex: 0,
+      verified: true,
+      shortExplanation: 'קצר',
+      detailedExplanation: '• הרציונל הפדגוגי/קליני: א\n• ניתוח המסיחים השגויים: ב',
+    };
+
+    const compiled = compileQuestionsDataset([
+      { ...base, id: 'q_001', syllabusStatus: 'legacy', legacyReason: 'obsolete' },
+      { ...base, id: 'q_002', syllabusStatus: 'active', legacyRescue: true },
+      { ...base, id: 'q_003', syllabusStatus: 'active' },
+    ]);
+
+    assert.equal(compiled.totalQuestions, 2);
+    assert.deepEqual(
+      compiled.questions.map((q) => q.id),
+      ['q_002', 'q_003']
+    );
+    assert.equal(compiled.questions[0].legacyRescue, true);
+    assert.equal('legacyRescue' in compiled.questions[1], false);
+  });
 });

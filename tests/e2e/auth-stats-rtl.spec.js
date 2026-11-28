@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { TOTAL_CATALOG_QUESTIONS } from '../../app/js/config.js';
 
 test.describe('AUTH-RTL: Statistics Cloud Sync Badge & Saved Exams Count RTL Bidi Ordering', () => {
   test('renders "Google:" immediately adjacent to "מחובר לחשבון" without BiDi inversion across viewports', async ({
@@ -37,7 +38,9 @@ test.describe('AUTH-RTL: Statistics Cloud Sync Badge & Saved Exams Count RTL Bid
     });
 
     await page.goto('/');
-    await expect(page.locator('#totalQuestionsHeader')).toContainText('1079');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      String(TOTAL_CATALOG_QUESTIONS)
+    );
 
     // Wait for app controller initialization and authenticated pill rendering
     await page.waitForFunction(() => Boolean(window.app?.authController));

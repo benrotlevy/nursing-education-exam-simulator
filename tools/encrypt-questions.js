@@ -36,9 +36,12 @@ export function selectDemoQuestions(questions = []) {
   const selected = [];
   const seenIds = new Set();
 
+  const modernOnly = questions.filter((q) => q && !q.legacyRescue);
+  const candidatePool = modernOnly.length >= 10 ? modernOnly : questions;
+
   // First pass: pick up to 1 strong question from each official category
   for (const cat of CATEGORIES) {
-    const candidate = questions.find(
+    const candidate = candidatePool.find(
       (q) =>
         q &&
         !seenIds.has(q.id) &&
@@ -59,7 +62,7 @@ export function selectDemoQuestions(questions = []) {
   for (const cat of CATEGORIES) {
     if (selected.length >= 10) break;
     const candidate =
-      questions.find(
+      candidatePool.find(
         (q) =>
           q &&
           !seenIds.has(q.id) &&
@@ -67,7 +70,7 @@ export function selectDemoQuestions(questions = []) {
           !usedSources.has(q.source) &&
           Array.isArray(q.options) &&
           q.options.length === 4
-      ) || questions.find((q) => q && !seenIds.has(q.id) && q.category === cat);
+      ) || candidatePool.find((q) => q && !seenIds.has(q.id) && q.category === cat);
 
     if (candidate) {
       selected.push(candidate);

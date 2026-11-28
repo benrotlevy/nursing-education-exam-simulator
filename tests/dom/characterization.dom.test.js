@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Window } from 'happy-dom';
+import { TOTAL_CATALOG_QUESTIONS } from '../../app/js/config.js';
 import { mountApplication } from '../../app/js/main.js';
 import { loadTestQuestions } from '../helpers/load-test-questions.js';
 
@@ -102,10 +103,13 @@ describe('Characterization Safety Net (DOM User Flows)', () => {
     env = createAppTestEnv();
   });
 
-  it('initializes with 1,079 questions in active pool and renders Exam Setup screen [DATA-01, NAV-01]', () => {
+  it('initializes with full active catalog questions and renders Exam Setup screen [DATA-01, NAV-01]', () => {
     const { document } = env;
     const headerCount = document.getElementById('totalQuestionsHeader').textContent;
-    assert.ok(headerCount.includes('1079'), `Expected 1079 in header, got: ${headerCount}`);
+    assert.ok(
+      headerCount.includes(String(TOTAL_CATALOG_QUESTIONS)),
+      `Expected ${TOTAL_CATALOG_QUESTIONS} in header, got: ${headerCount}`
+    );
 
     const setupScreen = document.getElementById('screenExamSetup');
     assert.equal(setupScreen.classList.contains('active'), true);
@@ -205,7 +209,7 @@ describe('Characterization Safety Net (DOM User Flows)', () => {
     const quarantined = Number(document.getElementById('savedQuarantinedCount').textContent);
     assert.ok(quarantined >= 50, `Expected >= 50 quarantined questions, got ${quarantined}`);
 
-    const expectedActive = 1079 - quarantined;
+    const expectedActive = TOTAL_CATALOG_QUESTIONS - quarantined;
     assert.ok(
       document.getElementById('totalQuestionsHeader').textContent.includes(String(expectedActive))
     );
@@ -221,6 +225,10 @@ describe('Characterization Safety Net (DOM User Flows)', () => {
     window.releaseSavedExamFromResults();
 
     assert.equal(document.getElementById('savedSlotsCount').textContent, '0 / 3');
-    assert.ok(document.getElementById('totalQuestionsHeader').textContent.includes('1079'));
+    assert.ok(
+      document
+        .getElementById('totalQuestionsHeader')
+        .textContent.includes(String(TOTAL_CATALOG_QUESTIONS))
+    );
   });
 });

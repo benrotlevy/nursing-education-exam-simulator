@@ -45,7 +45,9 @@ export function compileQuestionsDataset(sourceQuestions) {
   const seenIds = new Set();
   const validCategorySet = new Set(VALID_CATEGORIES);
 
-  const compiled = sourceQuestions.map((raw, idx) => {
+  const compiled = [];
+  for (let idx = 0; idx < sourceQuestions.length; idx++) {
+    const raw = sourceQuestions[idx];
     if (!raw.id || !/^q_\d{3,4}$/.test(raw.id)) {
       throw new Error(`Invalid question id at index ${idx}: ${raw.id}`);
     }
@@ -53,6 +55,10 @@ export function compileQuestionsDataset(sourceQuestions) {
       throw new Error(`Duplicate question id: ${raw.id}`);
     }
     seenIds.add(raw.id);
+
+    if (raw.syllabusStatus === 'legacy') {
+      continue;
+    }
 
     if (!validCategorySet.has(raw.category)) {
       throw new Error(`Invalid category on ${raw.id}: ${raw.category}`);
@@ -86,13 +92,17 @@ export function compileQuestionsDataset(sourceQuestions) {
       detailedExplanation: stripLiteratureLine(raw.detailedExplanation),
     };
 
+    if (raw.legacyRescue === true) {
+      questionItem.legacyRescue = true;
+    }
+
     const orig = normalizeOrigExplanation(raw.originalExplanation);
     if (orig) {
       questionItem.originalExplanation = orig;
     }
 
-    return questionItem;
-  });
+    compiled.push(questionItem);
+  }
 
   return {
     schemaVersion: 2,

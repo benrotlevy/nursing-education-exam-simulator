@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { TOTAL_CATALOG_QUESTIONS } from '../../app/js/config.js';
 import { loadTestCatalogKey } from '../helpers/load-test-questions.js';
 
 const TEST_CATALOG_KEY = loadTestCatalogKey();
@@ -38,7 +39,9 @@ test.describe('SAVED-TOAST: Saved Exam Success Notification Layout & Responsiven
     }, TEST_CATALOG_KEY);
 
     await page.goto('/');
-    await expect(page.locator('#totalQuestionsHeader')).toContainText('מאגר פעיל: 1079');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      `מאגר פעיל: ${TOTAL_CATALOG_QUESTIONS}`
+    );
 
     const viewport = page.viewportSize();
     const isMobile = Boolean(viewport && viewport.width <= 640);
@@ -47,9 +50,9 @@ test.describe('SAVED-TOAST: Saved Exam Success Notification Layout & Responsiven
     await page.locator(isMobile ? '#bNavSaved' : '#tabSavedExams').click();
     await expect(page.locator('#screenSavedExams')).toBeVisible();
 
-    // Select the long title exam matching user's scenario: 'שחזור מבחן מתכונת בית חולים מאיר 18.11.2020'
+    // Select a long-title active exam: 'מבחן מסכם בהדרכה קלינית 2023 (הדסה/העברית)'
     const select = page.locator('#savedExamSourceSelect');
-    await select.selectOption('שחזור מבחן מתכונת בית חולים מאיר 18.11.2020');
+    await select.selectOption('מבחן מסכם בהדרכה קלינית 2023 (הדסה/העברית)');
 
     // Click 'שמור ונעל מבחן זה'
     await page.locator('#savedAddSection button.btn-primary').click();
@@ -60,9 +63,9 @@ test.describe('SAVED-TOAST: Saved Exam Success Notification Layout & Responsiven
     await expect(toast).toHaveClass(/visible/);
 
     // Verify full Hebrew text is present without truncation
-    await expect(toast).toContainText('בית חולים מאיר 18.11.2020');
+    await expect(toast).toContainText('מבחן מסכם בהדרכה קלינית 2023 (הדסה/העברית)');
     await expect(toast).toContainText('נשמר בהצלחה!');
-    await expect(toast).toContainText('188 שאלות בודדו מחוץ למאגר');
+    await expect(toast).toContainText('97 שאלות בודדו מחוץ למאגר');
 
     // Verify bounding box and layout containment within viewport
     const toastBox = await toast.boundingBox();

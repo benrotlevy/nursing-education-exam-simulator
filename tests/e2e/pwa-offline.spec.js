@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { TOTAL_CATALOG_QUESTIONS } from '../../app/js/config.js';
 
 test.describe('Progressive Web App (PWA) Offline Support', () => {
   test('registers manifest and Service Worker cleanly and runs offline after reload', async ({
@@ -17,7 +18,9 @@ test.describe('Progressive Web App (PWA) Offline Support', () => {
     });
 
     await page.goto('/');
-    await expect(page.locator('#totalQuestionsHeader')).toContainText('1079');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      String(TOTAL_CATALOG_QUESTIONS)
+    );
 
     // Verify manifest is linked and served with application/manifest+json
     const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
@@ -46,7 +49,9 @@ test.describe('Progressive Web App (PWA) Offline Support', () => {
     await context.setOffline(true);
     try {
       await page.reload();
-      await expect(page.locator('#totalQuestionsHeader')).toContainText('1079');
+      await expect(page.locator('#totalQuestionsHeader')).toContainText(
+        String(TOTAL_CATALOG_QUESTIONS)
+      );
 
       // Verify Exam Mode can still launch & answer a question offline
       await page.locator('[data-action="start-exam"]').click();

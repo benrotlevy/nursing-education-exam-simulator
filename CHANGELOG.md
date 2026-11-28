@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.4.5] - 2026-11-28
+
+### Changed
+
+- **Option B Question Bank Repair & Validation (467 Current-Syllabus Questions)**:
+  - Archived 612 pre-2022 / obsolete-syllabus items (`syllabusStatus: "legacy"`) in the master source bank while preserving all 1,079 questions with zero deletions, and curated 467 verified current-syllabus active questions aligned to Smith, Carpenter & Fitzpatrick (2015), O'Connor (2015), Israeli Nursing laws, and the 2018 Code of Ethics.
+  - Updated [`tools/build-questions.js`](tools/build-questions.js), [`tools/encrypt-questions.js`](tools/encrypt-questions.js), [`app/js/config.js`](app/js/config.js) (`TOTAL_CATALOG_QUESTIONS = 467`), [`app/index.html`](app/index.html), and [`app/js/domain/question-pool.js`](app/js/domain/question-pool.js) (`getAvailableFullExams` excluding legacy-rescued fragments, plus `reconcileUserProgressWithCatalog` wired in [`app/js/main.js`](app/js/main.js)).
+  - Rebuilt [`app/data/questions-demo.json`](app/data/questions-demo.json) (10 modern sample questions) and AES-256-GCM encrypted [`app/data/questions.enc.json`](app/data/questions.enc.json).
+  - Bumped [`app/sw.js`](app/sw.js) cache to `nursing-exam-sim-v2.4.5`.
+
+---
+
 ## [2.4.4] - 2026-11-19
 
 ### Fixed

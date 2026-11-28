@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { TOTAL_CATALOG_QUESTIONS } from '../../app/js/config.js';
 import { loadTestCatalogKey } from '../helpers/load-test-questions.js';
 
 const TEST_CATALOG_KEY = loadTestCatalogKey();
@@ -8,7 +9,9 @@ test.describe('Characterization E2E Suite (Laptop, Tablet, Pixel 10 Pro XL, Gala
     page,
   }) => {
     await page.goto('/');
-    await expect(page.locator('#totalQuestionsHeader')).toContainText('1079');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      String(TOTAL_CATALOG_QUESTIONS)
+    );
     const viewport = page.viewportSize();
     const isSmartphone = viewport && viewport.width <= 640;
 
@@ -55,7 +58,9 @@ test.describe('Characterization E2E Suite (Laptop, Tablet, Pixel 10 Pro XL, Gala
     page,
   }) => {
     await page.goto('/');
-    await expect(page.locator('#totalQuestionsHeader')).toContainText('1079');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      String(TOTAL_CATALOG_QUESTIONS)
+    );
 
     // Start 10-question exam
     await page.locator('#screenExamSetup button.btn-primary').click();
@@ -96,7 +101,9 @@ test.describe('Characterization E2E Suite (Laptop, Tablet, Pixel 10 Pro XL, Gala
   }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/');
-    await expect(page.locator('#totalQuestionsHeader')).toContainText('1079');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      String(TOTAL_CATALOG_QUESTIONS)
+    );
 
     const viewport = page.viewportSize();
     const isSmartphone = viewport && viewport.width <= 640;
@@ -153,7 +160,9 @@ test.describe('Characterization E2E Suite (Laptop, Tablet, Pixel 10 Pro XL, Gala
     }, TEST_CATALOG_KEY);
 
     await page.goto('/');
-    await expect(page.locator('#totalQuestionsHeader')).toContainText('מאגר פעיל: 1079');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      `מאגר פעיל: ${TOTAL_CATALOG_QUESTIONS}`
+    );
 
     const viewport = page.viewportSize();
     const isSmartphone = viewport && viewport.width <= 640;
@@ -162,14 +171,18 @@ test.describe('Characterization E2E Suite (Laptop, Tablet, Pixel 10 Pro XL, Gala
 
     await page.locator('#savedAddSection button.btn-primary').click();
     await expect(page.locator('#savedSlotsCount')).toHaveText('1 / 3');
-    await expect(page.locator('#totalQuestionsHeader')).not.toContainText('מאגר פעיל: 1079');
+    await expect(page.locator('#totalQuestionsHeader')).not.toContainText(
+      `מאגר פעיל: ${TOTAL_CATALOG_QUESTIONS}`
+    );
 
     // Release saved exam via accessible <dialog> confirmation
     await page.locator('#savedExamsList .saved-slot-card button.btn-outline').click();
     await expect(page.locator('#appModalDialog')).toBeVisible();
     await page.locator('#appModalConfirmBtn').click();
     await expect(page.locator('#savedSlotsCount')).toHaveText('0 / 3');
-    await expect(page.locator('#totalQuestionsHeader')).toContainText('1079');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      String(TOTAL_CATALOG_QUESTIONS)
+    );
   });
 
   test('verifies CSP meta tag, RTL/ARIA landmarks, Practice Weakest Category, and Stats Reset across viewports [STATS-03, STATS-04, A11Y-01]', async ({
@@ -206,7 +219,9 @@ test.describe('Characterization E2E Suite (Laptop, Tablet, Pixel 10 Pro XL, Gala
     }, TEST_CATALOG_KEY);
 
     await page.goto('/');
-    await expect(page.locator('#totalQuestionsHeader')).toContainText('מאגר פעיל: 1079');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      `מאגר פעיל: ${TOTAL_CATALOG_QUESTIONS}`
+    );
 
     // 1. Verify RTL document attributes and landmarks [A11Y-01]
     await expect(page.locator('html')).toHaveAttribute('lang', 'he');

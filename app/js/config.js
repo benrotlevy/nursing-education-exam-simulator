@@ -24,7 +24,7 @@ export const STORAGE_KEYS = Object.freeze({
   SIGNIN_NOTIFIED: 'nursing_signin_notified_v1',
 });
 
-export const TOTAL_CATALOG_QUESTIONS = 1079;
+export const TOTAL_CATALOG_QUESTIONS = 467;
 
 export const ACCESS_STATUSES = Object.freeze({
   GUEST: 'GUEST',

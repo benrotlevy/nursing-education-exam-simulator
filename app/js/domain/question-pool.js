@@ -68,7 +68,7 @@ export function getAvailableFullExams(
   const countsBySource = {};
   if (Array.isArray(allQuestions)) {
     for (const q of allQuestions) {
-      if (q && q.source) {
+      if (q && q.source && !q.legacyRescue) {
         countsBySource[q.source] = (countsBySource[q.source] || 0) + 1;
       }
     }
@@ -82,6 +82,83 @@ export function getAvailableFullExams(
     .filter(([src, count]) => count >= minQuestions && !alreadySaved.has(src))
     .sort((a, b) => b[1] - a[1])
     .map(([sourceName, questionCount]) => ({ sourceName, questionCount }));
+}
+
+/**
+ * Reconciles persisted mistakes and savedExams against the currently active catalog IDs.
+ * Call ONLY when the full catalog is loaded (never in Demo Mode) so retired legacy IDs
+ * never linger as phantom mistake counts or broken saved-exam slots.
+ * @param {Object} options
+ * @param {Array<{ id: string }>} [options.allQuestions=[]]
+ * @param {Set<string>|Array<string>} [options.mistakes=new Set()]
+ * @param {Object<string, number>} [options.mistakeTimestamps={}]
+ * @param {Array<Object>} [options.savedExams=[]]
+ * @returns {{ changed: boolean, mistakes: Set<string>, mistakeTimestamps: Object, savedExams: Array<Object> }}
+ */
+export function reconcileUserProgressWithCatalog({
+  allQuestions = [],
+  mistakes = new Set(),
+  mistakeTimestamps = {},
+  savedExams = [],
+} = {}) {
+  const validIds = new Set(
+    Array.isArray(allQuestions) ? allQuestions.filter((q) => q && q.id).map((q) => q.id) : []
+  );
+
+  let changed = false;
+  const sourceMistakes = mistakes instanceof Set ? mistakes : new Set(mistakes || []);
+  const nextMistakes = new Set();
+  for (const id of sourceMistakes) {
+    if (validIds.has(id)) {
+      nextMistakes.add(id);
+    } else {
+      changed = true;
+    }
+  }
+
+  const nextTimestamps = {};
+  if (mistakeTimestamps && typeof mistakeTimestamps === 'object') {
+    for (const [id, ts] of Object.entries(mistakeTimestamps)) {
+      if (validIds.has(id)) {
+        nextTimestamps[id] = ts;
+      } else {
+        changed = true;
+      }
+    }
+  }
+
+  const nextSavedExams = [];
+  for (const slot of Array.isArray(savedExams) ? savedExams : []) {
+    if (!slot || !Array.isArray(slot.questionIds)) {
+      changed = true;
+      continue;
+    }
+    const filteredIds = slot.questionIds.filter((id) => validIds.has(id));
+    if (filteredIds.length === 0) {
+      changed = true;
+      continue;
+    }
+    if (
+      filteredIds.length !== slot.questionIds.length ||
+      slot.questionCount !== filteredIds.length
+    ) {
+      changed = true;
+      nextSavedExams.push({
+        ...slot,
+        questionIds: filteredIds,
+        questionCount: filteredIds.length,
+      });
+    } else {
+      nextSavedExams.push(slot);
+    }
+  }
+
+  return {
+    changed,
+    mistakes: nextMistakes,
+    mistakeTimestamps: nextTimestamps,
+    savedExams: nextSavedExams,
+  };
 }
 
 /**

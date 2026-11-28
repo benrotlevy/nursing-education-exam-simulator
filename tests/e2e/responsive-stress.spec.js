@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { TOTAL_CATALOG_QUESTIONS } from '../../app/js/config.js';
 
 const VIEWPORTS = [
   { name: 'iPhone SE (320x568 Portrait)', width: 320, height: 568 },
@@ -11,7 +12,9 @@ test.describe('UX-01: Ultra-Narrow Viewport (320px) & Viewport Rotation Stress',
       test('maintains zero horizontal scrolling across all screens [UX-01]', async ({ page }) => {
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await page.goto('/');
-        await expect(page.locator('#totalQuestionsHeader')).toContainText('1079');
+        await expect(page.locator('#totalQuestionsHeader')).toContainText(
+          String(TOTAL_CATALOG_QUESTIONS)
+        );
 
         const screens = [
           { tabBtn: '#bNavExam', desktopBtn: '#tabExam', screenId: '#screenExamSetup' },
@@ -77,7 +80,9 @@ test.describe('UX-01: Ultra-Narrow Viewport (320px) & Viewport Rotation Stress',
       test('verifies touch targets meet minimum 44px hit area [UX-01]', async ({ page }) => {
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await page.goto('/');
-        await expect(page.locator('#totalQuestionsHeader')).toContainText('1079');
+        await expect(page.locator('#totalQuestionsHeader')).toContainText(
+          String(TOTAL_CATALOG_QUESTIONS)
+        );
 
         // Start 10-question exam to inspect exam buttons and distractor eliminate buttons
         await page.locator('#screenExamSetup button.btn-primary').click();
@@ -108,7 +113,9 @@ test.describe('UX-01: Ultra-Narrow Viewport (320px) & Viewport Rotation Stress',
       }) => {
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await page.goto('/');
-        await expect(page.locator('#totalQuestionsHeader')).toContainText('1079');
+        await expect(page.locator('#totalQuestionsHeader')).toContainText(
+          String(TOTAL_CATALOG_QUESTIONS)
+        );
 
         await page.locator('#screenExamSetup button.btn-primary').click();
         await expect(page.locator('#screenActiveExam')).toBeVisible();

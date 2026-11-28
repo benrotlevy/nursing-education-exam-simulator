@@ -12,10 +12,15 @@ const allQuestions = await loadTestQuestions();
 
 describe('app/js/domain/saved-exams.js — Saved Exams Quarantine Lifecycle (SAVED-01..SAVED-05)', () => {
   it('reserves up to 3 full exams, quarantines their questions, launches saved runs, and releases slots [SAVED-01..SAVED-05]', () => {
-    const src1 = 'שחזור מבחן ממשלתי 2023 (שחזור חליל)'; // 100 questions
-    const src2 = 'מבחן מסכם בהדרכה קלינית 2023 (הדסה/העברית)'; // 98 questions
-    const src3 = 'שחזור מבחן בהדרכה קלינית2019'; // 89 questions
-    const src4 = 'שחזור מבחן מתכונת עמק יזרעאל נובמבר 2020'; // 72 questions
+    const src1 = 'מבחן מסכם בהדרכה קלינית 2023 (הדסה/העברית)';
+    const src2 = 'שחזור מבחן ממשלתי 2023 (שחזור חליל)';
+    const src3 = 'שחזור ממשלתי 2024 (מסומן במרקר צהוב)';
+    const src4 = 'מבחן בית קורס הדרכה קלינית (27.10.2024)';
+
+    const n1 = allQuestions.filter((q) => q.source === src1).length;
+    const n2 = allQuestions.filter((q) => q.source === src2).length;
+    const n3 = allQuestions.filter((q) => q.source === src3).length;
+    const total = allQuestions.length;
 
     let savedExams = [];
 
@@ -27,7 +32,7 @@ describe('app/js/domain/saved-exams.js — Saved Exams Quarantine Lifecycle (SAV
     });
     assert.equal(r1.ok, true);
     savedExams = r1.savedExams;
-    assert.equal(getActiveQuestionPool(allQuestions, savedExams).length, 979);
+    assert.equal(getActiveQuestionPool(allQuestions, savedExams).length, total - n1);
 
     // Duplicate source rejected (SAVED-02)
     const dup = reserveExamSlot({ allQuestions, savedExams, sourceName: src1 });
@@ -41,7 +46,7 @@ describe('app/js/domain/saved-exams.js — Saved Exams Quarantine Lifecycle (SAV
       idGenerator: () => 'saved_2',
     });
     savedExams = r2.savedExams;
-    assert.equal(getActiveQuestionPool(allQuestions, savedExams).length, 881);
+    assert.equal(getActiveQuestionPool(allQuestions, savedExams).length, total - n1 - n2);
 
     const r3 = reserveExamSlot({
       allQuestions,
@@ -50,7 +55,7 @@ describe('app/js/domain/saved-exams.js — Saved Exams Quarantine Lifecycle (SAV
       idGenerator: () => 'saved_3',
     });
     savedExams = r3.savedExams;
-    assert.equal(getActiveQuestionPool(allQuestions, savedExams).length, 792);
+    assert.equal(getActiveQuestionPool(allQuestions, savedExams).length, total - n1 - n2 - n3);
 
     // 4th exam rejected when 3/3 full (SAVED-02)
     const r4 = reserveExamSlot({ allQuestions, savedExams, sourceName: src4 });
@@ -65,12 +70,12 @@ describe('app/js/domain/saved-exams.js — Saved Exams Quarantine Lifecycle (SAV
     });
     assert.equal(run.ok, true);
     assert.equal(run.exam.isSavedExam, true);
-    assert.equal(run.exam.questions.length, 100);
+    assert.equal(run.exam.questions.length, n1);
 
-    // Release saved_1 -> 100 questions return to active pool (SAVED-05)
+    // Release saved_1 -> its questions return to active pool (SAVED-05)
     const rel1 = releaseSavedExamSlot(savedExams, 'saved_1');
-    assert.equal(rel1.removedSlot.questionCount, 100);
+    assert.equal(rel1.removedSlot.questionCount, n1);
     savedExams = rel1.savedExams;
-    assert.equal(getActiveQuestionPool(allQuestions, savedExams).length, 892);
+    assert.equal(getActiveQuestionPool(allQuestions, savedExams).length, total - n2 - n3);
   });
 });

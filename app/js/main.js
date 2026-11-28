@@ -16,7 +16,11 @@ import {
   loadEncryptedQuestionsCatalog,
   loadQuestionsCatalog,
 } from './services/question-repository.js';
-import { getQuarantinedQuestionIdSet, extractUniqueSources } from './domain/question-pool.js';
+import {
+  getActiveQuestionPool,
+  extractUniqueSources,
+  reconcileUserProgressWithCatalog,
+} from './domain/question-pool.js';
 import { populateExamSetupSelectors } from './features/exam/exam-view.js';
 import { createExamController } from './features/exam/exam-controller.js';
 import { populateStudyCategorySelector } from './features/study/study-view.js';
@@ -94,10 +98,9 @@ export function mountApplication({
 
   function updateHeaderCounter() {
     const state = store.getState();
-    const quarantinedSet = getQuarantinedQuestionIdSet(state.savedExams);
-    const quarantinedCount = quarantinedSet.size;
     const totalCount = state.allQuestions ? state.allQuestions.length : 0;
-    const activeCount = Math.max(0, totalCount - quarantinedCount);
+    const activeCount = getActiveQuestionPool(state.allQuestions, state.savedExams).length;
+    const quarantinedCount = Math.max(0, totalCount - activeCount);
     const savedCount = state.savedExams ? state.savedExams.length : 0;
 
     const headerEl = document?.getElementById('totalQuestionsHeader');
@@ -390,6 +393,32 @@ export function mountApplication({
       };
     },
     onRemoteMerged: () => {
+      if (hasFullCatalog) {
+        const cur = store.getState();
+        const reconciled = reconcileUserProgressWithCatalog({
+          allQuestions: cur.allQuestions,
+          mistakes: cur.mistakes,
+          mistakeTimestamps: cur.mistakeTimestamps,
+          savedExams: cur.savedExams,
+        });
+        if (reconciled.changed) {
+          store.setState(
+            {
+              mistakes: reconciled.mistakes,
+              mistakeTimestamps: reconciled.mistakeTimestamps,
+              savedExams: reconciled.savedExams,
+            },
+            'app/reconcile-catalog-after-sync'
+          );
+          storage.saveProgress({
+            mistakes: reconciled.mistakes,
+            mistakeTimestamps: reconciled.mistakeTimestamps,
+            savedExams: reconciled.savedExams,
+            releasedSavedExams: cur.releasedSavedExams || {},
+            userStats: cur.userStats,
+          });
+        }
+      }
       updateMistakesUI();
       updateHeaderCounter();
       statsController.renderStats();
@@ -621,14 +650,38 @@ export function mountApplication({
     const sources = extractUniqueSources(questions);
     const isDemoMode = !hasFullCatalog && !preloadedQuestions;
 
+    let initialMistakes = progress.mistakes;
+    let initialTimestamps = progress.mistakeTimestamps;
+    let initialSavedExams = progress.savedExams;
+    if (hasFullCatalog && questions.length > 0) {
+      const reconciled = reconcileUserProgressWithCatalog({
+        allQuestions: questions,
+        mistakes: progress.mistakes,
+        mistakeTimestamps: progress.mistakeTimestamps,
+        savedExams: progress.savedExams,
+      });
+      if (reconciled.changed) {
+        initialMistakes = reconciled.mistakes;
+        initialTimestamps = reconciled.mistakeTimestamps;
+        initialSavedExams = reconciled.savedExams;
+        storage.saveProgress({
+          mistakes: initialMistakes,
+          mistakeTimestamps: initialTimestamps,
+          savedExams: initialSavedExams,
+          releasedSavedExams: progress.releasedSavedExams || {},
+          userStats: progress.userStats,
+        });
+      }
+    }
+
     store.setState(
       {
         allQuestions: questions,
         sources,
         categories: [...CATEGORIES],
-        mistakes: progress.mistakes,
-        mistakeTimestamps: progress.mistakeTimestamps,
-        savedExams: progress.savedExams,
+        mistakes: initialMistakes,
+        mistakeTimestamps: initialTimestamps,
+        savedExams: initialSavedExams,
         releasedSavedExams: progress.releasedSavedExams || {},
         userStats: progress.userStats,
       },

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { TOTAL_CATALOG_QUESTIONS } from '../../app/js/config.js';
 
 test.describe('AUTH-FLOW: Interactive Google Sign-In & Sign-Out Lifecycle (E2E)', () => {
   test.beforeEach(async ({ page }) => {
@@ -77,7 +78,9 @@ test.describe('AUTH-FLOW: Interactive Google Sign-In & Sign-Out Lifecycle (E2E)'
     page,
   }) => {
     await page.goto('/');
-    await expect(page.locator('#totalQuestionsHeader')).toContainText('1079');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      String(TOTAL_CATALOG_QUESTIONS)
+    );
 
     // 1. Initial State: Unauthenticated
     const signInBtn = page.locator('#btnGoogleSignIn');

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { TOTAL_CATALOG_QUESTIONS } from '../../app/js/config.js';
 
 function injectMockFirebaseScript(initialUser = null, initialReports = {}) {
   return `
@@ -114,7 +115,9 @@ test.describe('RPT-E2E: Question Issue Reporting & Admin Dashboard Flows', () =>
     );
 
     await page.goto('/');
-    await expect(page.locator('#totalQuestionsHeader')).toContainText('1079');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      String(TOTAL_CATALOG_QUESTIONS)
+    );
     await expect(page.locator('#btnAdminReports')).toBeHidden();
 
     const viewport = page.viewportSize();
@@ -189,7 +192,9 @@ test.describe('RPT-E2E: Question Issue Reporting & Admin Dashboard Flows', () =>
     );
 
     await page.goto('/');
-    await expect(page.locator('#totalQuestionsHeader')).toContainText('1079');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      String(TOTAL_CATALOG_QUESTIONS)
+    );
 
     const adminBtn = page.locator('#btnAdminReports');
     await expect(adminBtn).toBeVisible();
