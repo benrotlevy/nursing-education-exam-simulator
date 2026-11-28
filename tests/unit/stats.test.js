@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   computeDashboardStats,
   computeDomainReadiness,
+  computeLearningMapProgress,
   findPriorityWeakestDomain,
   findWeakestCategory,
   createResetStatsPayload,
@@ -71,5 +72,17 @@ describe('app/js/domain/stats.js — Accuracy, Category Breakdown & Weakest Cate
 
     const priority = findPriorityWeakestDomain(EXAM_DOMAINS, userStats);
     assert.equal(priority.id, 'D1');
+
+    const roadmap = computeLearningMapProgress({
+      domains: EXAM_DOMAINS,
+      userStats: {
+        domainStats: userStats.domainStats,
+        clusterStats: { D1_C1: { correct: 3, total: 4 } },
+      },
+    });
+    assert.equal(roadmap.length, 5);
+    assert.equal(roadmap[0].clusters[0].id, 'D1_C1');
+    assert.equal(roadmap[0].clusters[0].pct, 75);
+    assert.equal(createResetStatsPayload().userStats.clusterStats !== undefined, true);
   });
 });

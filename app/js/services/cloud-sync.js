@@ -264,6 +264,7 @@ export function createCloudSyncService({
             examsCompleted: 0,
             categoryStats: {},
             domainStats: {},
+            clusterStats: {},
             lastResetAt: Date.now(),
           },
           savedExams: (state.savedExams || []).slice(0, 3),

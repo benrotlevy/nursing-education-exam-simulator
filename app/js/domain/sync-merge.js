@@ -191,6 +191,7 @@ export function mergeCloudAndLocalProgress(local = {}, remote = {}) {
       lastResetAt: localResetAt,
       categoryStats: { ...(localStats.categoryStats || {}) },
       domainStats: { ...(localStats.domainStats || {}) },
+      clusterStats: { ...(localStats.clusterStats || {}) },
     };
   } else if (remoteResetAt > localResetAt) {
     mergedStats = {
@@ -200,6 +201,7 @@ export function mergeCloudAndLocalProgress(local = {}, remote = {}) {
       lastResetAt: remoteResetAt,
       categoryStats: { ...(remoteStats.categoryStats || {}) },
       domainStats: { ...(remoteStats.domainStats || {}) },
+      clusterStats: { ...(remoteStats.clusterStats || {}) },
     };
   } else {
     const mergedCategoryStats = {};
@@ -230,6 +232,20 @@ export function mergeCloudAndLocalProgress(local = {}, remote = {}) {
       };
     }
 
+    const mergedClusterStats = {};
+    const allClusters = new Set([
+      ...Object.keys(localStats.clusterStats || {}),
+      ...Object.keys(remoteStats.clusterStats || {}),
+    ]);
+    for (const clId of allClusters) {
+      const lCl = localStats.clusterStats?.[clId] || { correct: 0, total: 0 };
+      const rCl = remoteStats.clusterStats?.[clId] || { correct: 0, total: 0 };
+      mergedClusterStats[clId] = {
+        total: Math.max(Number(lCl.total) || 0, Number(rCl.total) || 0),
+        correct: Math.max(Number(lCl.correct) || 0, Number(rCl.correct) || 0),
+      };
+    }
+
     mergedStats = {
       totalAnswered: Math.max(
         Number(localStats.totalAnswered) || 0,
@@ -246,6 +262,7 @@ export function mergeCloudAndLocalProgress(local = {}, remote = {}) {
       lastResetAt: effectiveResetAt,
       categoryStats: mergedCategoryStats,
       domainStats: mergedDomainStats,
+      clusterStats: mergedClusterStats,
     };
   }
 

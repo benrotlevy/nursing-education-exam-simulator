@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.6.0] - 2026-11-28
+
+### Added
+
+- **Guided Learning Map ("מפת למידה"), Cluster Filtering, Concept Cards & Syllabus Reading References**:
+  - Enriched `EXAM_DOMAINS` in [`app/js/config.js`](app/js/config.js) with the teacher's exact topic-to-page reading references (Smith et al. 2015 page ranges, O'Connor 2015 chapters, 1998/2011 laws, 2018 Code of Ethics), cross-concept connection summaries, and 5-question study guides across all 19 color-prioritized clusters (`🟨→🟩→🩷→🟦`).
+  - Added sub-cluster filtering (`cluster:D1_C1`..`cluster:D5_C3`) across Exam Setup, Study Mode, `question-pool.js`, `exam-session.js`, `study-session.js`, and `userStats.clusterStats` tracking + Cloud Sync (`sync-merge.js`, `firestore.rules` optional `clusterStats`).
+  - Built [`app/js/features/study/learning-map-view.js`](app/js/features/study/learning-map-view.js) inside Study Mode (`🗺️ מפת למידה`) displaying all 5 official domains in study order `1–5`, color-coded cluster mastery bars, 5-question concept cards, and direct `💡 תרגל מקבץ זה` / `📝 בחן אותי על המקבץ` triggers (Demo-locked cleanly for guests).
+  - Updated [`app/js/ui/explanation-card.js`](app/js/ui/explanation-card.js) to surface the cluster's official syllabus reading pages inside the explanation details accordion, and upgraded [`app/js/domain/ai-prompt.js`](app/js/domain/ai-prompt.js) to include exact cluster reading references and the teacher's 5-Question Framework.
+  - Bumped [`app/sw.js`](app/sw.js) `CORE_ASSETS` & cache to `nursing-exam-sim-v2.6.0`.
+
+---
+
 ## [2.5.0] - 2026-11-28
 
 ### Added

@@ -237,6 +237,58 @@ export function findWeakestCategory(categories = CATEGORIES, userStats = {}) {
 }
 
 /**
+ * Computes guided Learning Map progress across all 5 official domains (order 1–5)
+ * and their color-prioritized learning clusters (`🟨→🟩→🩷→🟦`).
+ */
+export function computeLearningMapProgress({
+  allQuestions = [],
+  domains = EXAM_DOMAINS,
+  userStats = {},
+} = {}) {
+  return [...domains]
+    .sort((a, b) => (a.order || 0) - (b.order || 0))
+    .map((dom) => {
+      const dData = userStats?.domainStats?.[dom.name] || { correct: 0, total: 0 };
+      const domainAnswered = Number(dData.total) || 0;
+      const domainCorrect = Number(dData.correct) || 0;
+      const domainAccuracy =
+        domainAnswered > 0 ? Math.round((domainCorrect / domainAnswered) * 100) : 0;
+      const domainTotalInDb = allQuestions.filter((q) => q.domain === dom.name).length;
+
+      const clusters = [...(dom.clusters || [])]
+        .sort((a, b) => (a.priorityOrder || 99) - (b.priorityOrder || 99))
+        .map((cl) => {
+          const cData = userStats?.clusterStats?.[cl.id] || { correct: 0, total: 0 };
+          const correct = Number(cData.correct) || 0;
+          const total = Number(cData.total) || 0;
+          const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
+          const totalInDb = allQuestions.filter(
+            (q) => q.domain === dom.name && q.cluster === cl.name
+          ).length;
+
+          return {
+            ...cl,
+            correct,
+            total,
+            pct,
+            totalInDb,
+            barColor: getProgressBarColor(total, pct),
+          };
+        });
+
+      return {
+        ...dom,
+        domainAnswered,
+        domainCorrect,
+        domainAccuracy,
+        domainTotalInDb,
+        barColor: getProgressBarColor(domainAnswered, domainAccuracy),
+        clusters,
+      };
+    });
+}
+
+/**
  * Creates a clean reset payload for `userStats` and `mistakes` with `lastResetAt` timestamp (`STATS-04`, `SYNC-03`).
  */
 export function createResetStatsPayload(now = Date.now()) {
@@ -250,6 +302,7 @@ export function createResetStatsPayload(now = Date.now()) {
       lastResetAt: now,
       categoryStats: {},
       domainStats: {},
+      clusterStats: {},
     },
   };
 }

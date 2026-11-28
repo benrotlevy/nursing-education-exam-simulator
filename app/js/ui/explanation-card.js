@@ -5,6 +5,7 @@
  */
 
 import { extractExplanationViewModel } from '../domain/explanation-parser.js';
+import { getClusterMeta } from '../domain/question-pool.js';
 import { escapeHTML } from './dom.js';
 
 /**
@@ -63,6 +64,16 @@ export function renderExplanationHTML(q) {
         .replace(/•?\s*(מקור בספרות|עיגון בספרות)[^\n]*/gi, '')
         .replace(/\n/g, '<br>');
       contentHtml = `<div class="expl-block-text">${fallbackClean}</div>`;
+    }
+
+    const clusterMeta = getClusterMeta(q.domain, q.cluster);
+    if (clusterMeta?.sourcesSummary) {
+      contentHtml += `
+            <div class="expl-reading-ref">
+              <div class="expl-reading-ref-header">📚 להרחבה בספרות הסילבוס (${clusterMeta.emoji} ${escapeHTML(clusterMeta.name)}):</div>
+              <div class="expl-reading-ref-sources"><bdi dir="ltr">${escapeHTML(clusterMeta.sourcesSummary)}</bdi></div>
+            </div>
+          `;
     }
 
     html += `

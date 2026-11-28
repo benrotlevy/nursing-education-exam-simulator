@@ -210,9 +210,11 @@ export function mountApplication({
     store,
     storage,
     toast,
+    getIsDemoMode: () => !hasFullCatalog && !preloadedQuestions,
     onProgressChanged: () => {
       updateMistakesUI();
       statsController.renderStats();
+      studyController.renderLearningMap();
       notifyCloudSyncPush();
     },
   });
@@ -632,6 +634,11 @@ export function mountApplication({
       btn.title = isDemoMode ? selectorLockTitle : '';
     });
 
+    document.querySelectorAll?.('.lmap-cluster-btn')?.forEach((btn) => {
+      btn.disabled = isDemoMode;
+      btn.title = isDemoMode ? selectorLockTitle : '';
+    });
+
     const savedSelect = document.getElementById('savedExamSourceSelect');
     const savedAddBtn = document.querySelector?.(
       '#savedAddSection button[data-action="add-saved-exam"]'
@@ -823,6 +830,19 @@ export function mountApplication({
       savedExamsController.releaseSavedExam(el.getAttribute('data-id'));
     },
     'toggle-study-mistakes': () => studyController.toggleStudyMistakesOnly(),
+    'switch-study-subview': (_event, el) => {
+      studyController.setStudySubView(el.getAttribute('data-subview'));
+    },
+    'practice-cluster': (_event, el) => {
+      studyController.practiceCluster(el.getAttribute('data-cluster-id'));
+    },
+    'exam-cluster': (_event, el) => {
+      examController.prepareClusterExam(el.getAttribute('data-cluster-id'));
+    },
+    'open-learning-map': () => {
+      studyController.setStudySubView('MAP');
+      router.switchTab('study');
+    },
     'answer-study-option': (_event, el) => {
       studyController.answerStudyQuestion(Number(el.getAttribute('data-index')));
     },

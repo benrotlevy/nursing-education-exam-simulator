@@ -6,7 +6,7 @@
 
 import { EXAM_DOMAINS } from '../config.js';
 import { shuffleArray, getShuffledQuestionOptions } from './shuffle.js';
-import { filterQuestionsPool, parseTopicFilterValue } from './question-pool.js';
+import { filterQuestionsPool, getClusterMeta, parseTopicFilterValue } from './question-pool.js';
 import { recordMistakeAddition, recordMistakeRemoval } from './sync-merge.js';
 
 /**
@@ -188,6 +188,7 @@ export function createExamSession({
   source = 'ALL',
   category = 'ALL',
   domain = 'ALL',
+  cluster = 'ALL',
   countChoice = '10',
   blueprintMode = false,
   rng = Math.random,
@@ -203,6 +204,11 @@ export function createExamSession({
       : domain && domain !== 'ALL'
         ? domain
         : parsedTopic.domain;
+  const effectiveCluster = isBlueprint
+    ? 'ALL'
+    : cluster && cluster !== 'ALL'
+      ? cluster
+      : parsedTopic.cluster;
   const effectiveCategory = isBlueprint ? 'ALL' : parsedTopic.category;
 
   const pool = filterQuestionsPool({
@@ -211,6 +217,7 @@ export function createExamSession({
     source,
     category: effectiveCategory,
     domain: effectiveDomain,
+    cluster: effectiveCluster,
     mistakesOnly: isMistakesOnly,
     mistakes,
   });
@@ -409,6 +416,11 @@ export function gradeExamSession({
     nextDomainStats[dom] = { ...stats };
   }
 
+  const nextClusterStats = {};
+  for (const [clId, stats] of Object.entries(userStats?.clusterStats || {})) {
+    nextClusterStats[clId] = { ...stats };
+  }
+
   let totalAnswered = Number(userStats?.totalAnswered) || 0;
   let totalCorrect = Number(userStats?.totalCorrect) || 0;
   const examsCompleted = (Number(userStats?.examsCompleted) || 0) + 1;
@@ -435,6 +447,17 @@ export function gradeExamSession({
       nextDomainStats[q.domain].total++;
       if (isCorrect) {
         nextDomainStats[q.domain].correct++;
+      }
+    }
+
+    const clusterMeta = getClusterMeta(q.domain, q.cluster);
+    if (clusterMeta) {
+      if (!nextClusterStats[clusterMeta.id]) {
+        nextClusterStats[clusterMeta.id] = { correct: 0, total: 0 };
+      }
+      nextClusterStats[clusterMeta.id].total++;
+      if (isCorrect) {
+        nextClusterStats[clusterMeta.id].correct++;
       }
     }
 
@@ -502,6 +525,7 @@ export function gradeExamSession({
       lastResetAt: Number(userStats?.lastResetAt) || 0,
       categoryStats: nextCategoryStats,
       domainStats: nextDomainStats,
+      clusterStats: nextClusterStats,
     },
   };
 }

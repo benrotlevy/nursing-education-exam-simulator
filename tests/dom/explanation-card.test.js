@@ -15,6 +15,10 @@ describe('app/js/ui/explanation-card.js — Explanation Card DOM Rendering (STUD
         html.includes('expl-distractors-block'),
         `Missing expl-distractors-block on ${q.id}`
       );
+      assert.ok(
+        html.includes('expl-reading-ref'),
+        `Missing syllabus reading reference (.expl-reading-ref) on ${q.id}`
+      );
       assert.equal(html.includes('• מקור בספרות'), false, `Literature leaked on ${q.id}`);
     }
   });

@@ -146,6 +146,10 @@ export function createStorageAdapter({
             rawStats.domainStats && typeof rawStats.domainStats === 'object'
               ? { ...rawStats.domainStats }
               : {},
+          clusterStats:
+            rawStats.clusterStats && typeof rawStats.clusterStats === 'object'
+              ? { ...rawStats.clusterStats }
+              : {},
         },
       };
     } catch {

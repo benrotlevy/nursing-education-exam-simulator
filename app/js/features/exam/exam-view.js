@@ -3,7 +3,12 @@
  * Pure DOM rendering functions for Exam Setup, Active Exam, Quick Grid, and Exam Results screens.
  */
 
-import { DOMAIN_FILTER_PREFIX, EXAM_DOMAINS, OPTION_LETTERS } from '../../config.js';
+import {
+  CLUSTER_FILTER_PREFIX,
+  DOMAIN_FILTER_PREFIX,
+  EXAM_DOMAINS,
+  OPTION_LETTERS,
+} from '../../config.js';
 import { computeExamDomainBreakdown } from '../../domain/exam-session.js';
 import { getDomainMeta } from '../../domain/question-pool.js';
 import { getShuffledQuestionOptions } from '../../domain/shuffle.js';
@@ -41,6 +46,18 @@ export function populateExamSetupSelectors({
         domainGroup.appendChild(opt);
       }
       examCatSelect.appendChild(domainGroup);
+
+      const clusterGroup = document.createElement('optgroup');
+      clusterGroup.label = '🧩 19 מקבצי למידה (לפי עדיפות)';
+      for (const dom of domains) {
+        for (const cl of dom.clusters || []) {
+          const opt = document.createElement('option');
+          opt.value = `${CLUSTER_FILTER_PREFIX}${cl.id}`;
+          opt.textContent = `${cl.emoji} ${dom.order}.${cl.priorityOrder || ''} ${cl.name} (${dom.shortName})`;
+          clusterGroup.appendChild(opt);
+        }
+      }
+      examCatSelect.appendChild(clusterGroup);
     }
 
     if (Array.isArray(categories) && categories.length > 0) {

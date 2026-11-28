@@ -3,6 +3,7 @@
  * Orchestrates Exam Setup, Active Exam interactions, Grading, and Results Review.
  */
 
+import { CLUSTER_FILTER_PREFIX } from '../../config.js';
 import { parseTopicFilterValue } from '../../domain/question-pool.js';
 import {
   createExamSession,
@@ -68,6 +69,7 @@ export function createExamController({
       source: sourceVal,
       category: parsedTopic.category,
       domain: parsedTopic.domain,
+      cluster: parsedTopic.cluster,
       countChoice: countVal,
       blueprintMode: isBlueprint,
     });
@@ -309,9 +311,26 @@ export function createExamController({
     }
   }
 
+  function prepareClusterExam(clusterId) {
+    resetExamToSetup();
+    const catSelect = document?.getElementById('examCategorySelect');
+    if (catSelect && clusterId) {
+      catSelect.value = `${CLUSTER_FILTER_PREFIX}${clusterId}`;
+    }
+    const checkedRadio = document?.querySelector('input[name="examCount"]:checked');
+    if (checkedRadio?.value === 'BLUEPRINT_100' || checkedRadio?.value === 'MISTAKES_ONLY') {
+      const radio10 = document?.querySelector('input[name="examCount"][value="10"]');
+      if (radio10) radio10.checked = true;
+    }
+    syncBlueprintNoticeUI();
+    toast?.showToast('הגדרת המבחן סוננה למקבץ הנבחר! לחץ על "התחל מבחן עכשיו" להתחלה.');
+    return true;
+  }
+
   return {
     startExam,
     syncBlueprintNoticeUI,
+    prepareClusterExam,
     selectExamOption,
     toggleEliminateExamOption,
     toggleExamFlag,

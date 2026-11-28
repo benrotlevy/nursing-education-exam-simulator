@@ -26,6 +26,7 @@ export function createInitialState() {
       lastResetAt: 0,
       categoryStats: {},
       domainStats: {},
+      clusterStats: {},
     },
     activeTab: 'exam',
     activeExamScreen: 'SETUP', // 'SETUP' | 'ACTIVE' | 'RESULTS'
@@ -43,6 +44,7 @@ export function createInitialState() {
       shuffledOptionsCache: {},
     },
     currentStudy: {
+      activeView: 'PRACTICE',
       questions: [],
       currentIndex: 0,
       mistakesOnly: false,

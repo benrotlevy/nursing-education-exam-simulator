@@ -893,6 +893,84 @@ describe('firestore.rules — Automated Security Rules Logic Verification (SEC-0
       );
     });
 
+    it('permits optional userStats.clusterStats map up to 40 keys and rejects invalid types or > 40 keys', () => {
+      const withClusterStats = createValidUserDoc({
+        userStats: {
+          totalAnswered: 5,
+          totalCorrect: 4,
+          examsCompleted: 0,
+          categoryStats: {},
+          domainStats: {},
+          clusterStats: { D1_C1: { correct: 4, total: 5 } },
+        },
+      });
+      assert.equal(
+        evaluate({
+          request: {
+            auth: { uid: 'alice', token: { email: 'alice@hospital.org.il', email_verified: true } },
+            resource: { data: withClusterStats },
+          },
+          resource: { data: createValidUserDoc() },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        true,
+        'Valid userStats.clusterStats map must be permitted'
+      );
+
+      assert.equal(
+        evaluate({
+          request: {
+            auth: { uid: 'alice', token: { email: 'alice@hospital.org.il', email_verified: true } },
+            resource: {
+              data: createValidUserDoc({
+                userStats: {
+                  totalAnswered: 5,
+                  totalCorrect: 4,
+                  examsCompleted: 0,
+                  categoryStats: {},
+                  clusterStats: 'invalid',
+                },
+              }),
+            },
+          },
+          resource: { data: createValidUserDoc() },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        false,
+        'Non-map clusterStats must be rejected'
+      );
+
+      const oversizedClusterStats = {};
+      for (let i = 0; i < 41; i++) {
+        oversizedClusterStats[`C_${i}`] = { correct: 1, total: 1 };
+      }
+      assert.equal(
+        evaluate({
+          request: {
+            auth: { uid: 'alice', token: { email: 'alice@hospital.org.il', email_verified: true } },
+            resource: {
+              data: createValidUserDoc({
+                userStats: {
+                  totalAnswered: 5,
+                  totalCorrect: 4,
+                  examsCompleted: 0,
+                  categoryStats: {},
+                  clusterStats: oversizedClusterStats,
+                },
+              }),
+            },
+          },
+          resource: { data: createValidUserDoc() },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        false,
+        'Oversized clusterStats (> 40 keys) must be rejected'
+      );
+    });
+
     it('rejects creation when email exceeds 320 characters or is not a string', () => {
       const docLongEmail = createValidUserDoc({
         email: 'a'.repeat(321) + '@example.com',

@@ -65,4 +65,34 @@ describe('app/js/domain/study-session.js — Study Deck, Immediate Feedback & Wr
     assert.equal(nextStudy.currentIndex, 0);
     assert.deepStrictEqual(nextStudy.userAnswers, {});
   });
+
+  it('filters study deck by learning-map cluster and tracks clusterStats [CLUSTER-STUDY-01]', () => {
+    const clusterDeck = createStudyDeck({
+      allQuestions,
+      selectedCategory: 'cluster:D3_C4',
+    });
+    assert.ok(clusterDeck.questions.length > 0);
+    assert.equal(
+      clusterDeck.questions.every((q) => q.cluster === 'חוקים וקוד אתי'),
+      true
+    );
+
+    const prepared = ensureStudyQuestionShuffle(clusterDeck, 0);
+    const correctOpt = prepared.shuffledOptionsCache[0].correctIndex;
+    const res = answerStudyQuestion({
+      study: prepared,
+      userStats: {
+        totalAnswered: 0,
+        totalCorrect: 0,
+        examsCompleted: 0,
+        categoryStats: {},
+        domainStats: {},
+        clusterStats: {},
+      },
+      selectedOptionIndex: correctOpt,
+    });
+    assert.equal(res.isCorrect, true);
+    assert.equal(res.userStats.clusterStats.D3_C4.total, 1);
+    assert.equal(res.userStats.clusterStats.D3_C4.correct, 1);
+  });
 });

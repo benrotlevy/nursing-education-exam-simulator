@@ -181,6 +181,30 @@ describe('app/js/domain/exam-session.js — Exam Lifecycle & Grading (EXAM-01..E
     assert.equal(graded.userStats.domainStats[EXAM_DOMAINS[1].name].correct, 1);
     assert.equal(graded.examDomainBreakdown.length, 1);
     assert.equal(graded.examDomainBreakdown[0].domainId, 'D2');
+
+    // Filter by sub-cluster and verify clusterStats tracking
+    const clRes = createExamSession({
+      allQuestions,
+      category: 'cluster:D1_C2',
+      countChoice: '10',
+    });
+    assert.equal(clRes.ok, true);
+    assert.ok(clRes.exam.questions.every((q) => q.cluster === 'שיטות הוראה ולמידה'));
+    let activeCl = ensureExamQuestionShuffle(clRes.exam, 0);
+    activeCl = selectExamAnswer(activeCl, activeCl.shuffledOptionsCache[0].correctIndex, 0);
+    const gradedCl = gradeExamSession({
+      exam: activeCl,
+      userStats: {
+        totalAnswered: 0,
+        totalCorrect: 0,
+        examsCompleted: 0,
+        categoryStats: {},
+        domainStats: {},
+        clusterStats: {},
+      },
+    });
+    assert.equal(gradedCl.userStats.clusterStats.D1_C2.total, 10);
+    assert.equal(gradedCl.userStats.clusterStats.D1_C2.correct, 1);
   });
 
   it('redistributes shortfall cleanly in blueprint mode when a domain has fewer questions than its target [BLUEPRINT-02]', () => {

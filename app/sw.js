@@ -5,7 +5,7 @@
  */
 
 const CACHE_PREFIX = 'nursing-exam-sim-';
-const CACHE_NAME = `${CACHE_PREFIX}v2.5.0`;
+const CACHE_NAME = `${CACHE_PREFIX}v2.6.0`;
 
 const CORE_ASSETS = [
   './',
@@ -64,6 +64,7 @@ const CORE_ASSETS = [
   './js/features/saved-exams/saved-exams-view.js',
   './js/features/stats/stats-controller.js',
   './js/features/stats/stats-view.js',
+  './js/features/study/learning-map-view.js',
   './js/features/study/study-controller.js',
   './js/features/study/study-view.js',
   './js/services/access-control-service.js',

@@ -3,6 +3,7 @@
  * Orchestrates Study deck filtering, immediate feedback grading, wrap-around navigation, and AI consultation copy.
  */
 
+import { CLUSTER_FILTER_PREFIX, EXAM_DOMAINS } from '../../config.js';
 import {
   createStudyDeck,
   ensureStudyQuestionShuffle,
@@ -12,6 +13,7 @@ import {
 import { getShuffledQuestionOptions } from '../../domain/shuffle.js';
 import { formatQuestionForAI } from '../../domain/ai-prompt.js';
 import { copyTextToClipboard } from '../../services/clipboard.js';
+import { renderLearningMapView } from './learning-map-view.js';
 import { renderStudyQuestionView, syncStudyFilterControls } from './study-view.js';
 
 export function createStudyController({
@@ -20,8 +22,46 @@ export function createStudyController({
   store,
   storage,
   toast,
+  getIsDemoMode = () => false,
   onProgressChanged,
 } = {}) {
+  function renderLearningMap() {
+    const state = store.getState();
+    return renderLearningMapView({
+      document,
+      allQuestions: state.allQuestions,
+      userStats: state.userStats,
+      domains: EXAM_DOMAINS,
+      isDemoMode: Boolean(getIsDemoMode()),
+    });
+  }
+
+  function syncSubViewDOM() {
+    const activeView = store.getState().currentStudy?.activeView === 'MAP' ? 'MAP' : 'PRACTICE';
+    const btnPractice = document?.getElementById('btnStudySubPractice');
+    const btnMap = document?.getElementById('btnStudySubMap');
+    const practicePanel = document?.getElementById('studyPracticePanel');
+    const mapPanel = document?.getElementById('studyLearningMapPanel');
+
+    if (btnPractice) {
+      btnPractice.classList.toggle('active', activeView === 'PRACTICE');
+      btnPractice.setAttribute('aria-pressed', activeView === 'PRACTICE' ? 'true' : 'false');
+    }
+    if (btnMap) {
+      btnMap.classList.toggle('active', activeView === 'MAP');
+      btnMap.setAttribute('aria-pressed', activeView === 'MAP' ? 'true' : 'false');
+    }
+    if (practicePanel) {
+      practicePanel.style.display = activeView === 'PRACTICE' ? 'block' : 'none';
+    }
+    if (mapPanel) {
+      mapPanel.style.display = activeView === 'MAP' ? 'block' : 'none';
+    }
+    if (activeView === 'MAP') {
+      renderLearningMap();
+    }
+  }
+
   function syncStudyDOM() {
     const state = store.getState();
     const cachedStudy = ensureStudyQuestionShuffle(
@@ -35,24 +75,55 @@ export function createStudyController({
     const latestState = store.getState();
     syncStudyFilterControls({ document, study: latestState.currentStudy });
     renderStudyQuestionView({ document, study: latestState.currentStudy });
+    syncSubViewDOM();
+  }
+
+  function setStudySubView(subView = 'PRACTICE') {
+    const nextView = subView === 'MAP' ? 'MAP' : 'PRACTICE';
+    const state = store.getState();
+    const nextStudy = {
+      ...(state.currentStudy || {}),
+      activeView: nextView,
+    };
+    store.setState({ currentStudy: nextStudy }, 'study/switch-subview');
+    syncSubViewDOM();
   }
 
   function initStudyMode({
     selectedCategory = store.getState().currentStudy?.selectedCategory || 'ALL',
     mistakesOnly = Boolean(store.getState().currentStudy?.mistakesOnly),
+    activeView = store.getState().currentStudy?.activeView || 'PRACTICE',
   } = {}) {
     const state = store.getState();
-    const nextStudy = createStudyDeck({
-      allQuestions: state.allQuestions,
-      savedExams: state.savedExams,
-      mistakes: state.mistakes,
-      selectedCategory,
-      mistakesOnly,
-    });
+    const nextStudy = {
+      activeView,
+      ...createStudyDeck({
+        allQuestions: state.allQuestions,
+        savedExams: state.savedExams,
+        mistakes: state.mistakes,
+        selectedCategory,
+        mistakesOnly,
+      }),
+    };
     const cachedStudy = ensureStudyQuestionShuffle(nextStudy, 0);
     store.setState({ currentStudy: cachedStudy }, 'study/init');
     storage.saveStudySession(cachedStudy);
     syncStudyFilterControls({ document, study: cachedStudy });
+  }
+
+  function practiceCluster(clusterId) {
+    if (getIsDemoMode()) {
+      toast?.showToast('סינון לפי מקבץ זמין למשתמשים מורשים במאגר המלא בלבד.');
+      return false;
+    }
+    if (!clusterId) return false;
+    initStudyMode({
+      selectedCategory: `${CLUSTER_FILTER_PREFIX}${clusterId}`,
+      mistakesOnly: false,
+      activeView: 'PRACTICE',
+    });
+    syncStudyDOM();
+    return true;
   }
 
   function onStudyFilterChange() {
@@ -165,12 +236,15 @@ export function createStudyController({
     initStudyMode({
       selectedCategory: categoryName,
       mistakesOnly: false,
+      activeView: 'PRACTICE',
     });
     syncStudyDOM();
   }
 
   return {
     initStudyMode,
+    setStudySubView,
+    renderLearningMap,
     onStudyFilterChange,
     toggleStudyMistakesOnly,
     answerStudyQuestion,
@@ -178,6 +252,7 @@ export function createStudyController({
     nextStudyQuestion,
     copyCurrentStudyQuestionForAI,
     practiceCategory,
+    practiceCluster,
     syncStudyDOM,
   };
 }

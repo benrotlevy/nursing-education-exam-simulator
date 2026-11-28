@@ -388,6 +388,30 @@
     <!-- SCREEN 4: STUDY / PRACTICE MODE -->
     <section id="screenStudyMode" class="screen">
       <div class="card">
+        <div class="study-subview-tabs" role="tablist" aria-label="תצוגת מצב למידה">
+          <button
+            type="button"
+            class="study-subview-btn active"
+            id="btnStudySubPractice"
+            data-action="switch-study-subview"
+            data-subview="PRACTICE"
+            aria-pressed="true"
+          >
+            💡 תרגול שאלות
+          </button>
+          <button
+            type="button"
+            class="study-subview-btn"
+            id="btnStudySubMap"
+            data-action="switch-study-subview"
+            data-subview="MAP"
+            aria-pressed="false"
+          >
+            🗺️ מפת למידה (מקבצים ומושגים)
+          </button>
+        </div>
+
+        <div id="studyPracticePanel" class="study-practice-panel">
         <div class="study-header-bar">
           <div>
             <h2 class="card-title u-mb-xs">מצב למידה ואימון</h2>
@@ -461,6 +485,11 @@
             לשאלה הבאה ⬅
           </button>
         </div>
+        </div>
+
+        <div id="studyLearningMapPanel" class="study-map-panel" style="display:none;">
+          <div id="studyLearningMapContainer"></div>
+        </div>
       </div>
     </section>
 
@@ -522,6 +551,9 @@
         <div class="stats-footer-actions">
           <button type="button" class="btn btn-outline btn-outline-danger" data-action="confirm-reset-stats">
             🗑️ איפוס כל נתוני הסטטיסטיקה
+          </button>
+          <button type="button" class="btn btn-outline" data-action="open-learning-map">
+            🗺️ מפת למידה לפי מקבצים
           </button>
           <button type="button" class="btn btn-primary" data-action="practice-weakest-category">
             🎯 תרגל את התחום בעל ההשפעה הגבוהה ביותר

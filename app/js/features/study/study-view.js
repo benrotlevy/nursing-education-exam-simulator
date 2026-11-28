@@ -3,7 +3,12 @@
  * Pure DOM rendering for Study Mode deck, immediate feedback options, and pedagogical explanation box.
  */
 
-import { DOMAIN_FILTER_PREFIX, EXAM_DOMAINS, OPTION_LETTERS } from '../../config.js';
+import {
+  CLUSTER_FILTER_PREFIX,
+  DOMAIN_FILTER_PREFIX,
+  EXAM_DOMAINS,
+  OPTION_LETTERS,
+} from '../../config.js';
 import { getDomainMeta } from '../../domain/question-pool.js';
 import { getShuffledQuestionOptions } from '../../domain/shuffle.js';
 import { escapeHTML } from '../../ui/dom.js';
@@ -28,6 +33,18 @@ export function populateStudyCategorySelector({
         domainGroup.appendChild(opt);
       }
       studyCatSelect.appendChild(domainGroup);
+
+      const clusterGroup = document.createElement('optgroup');
+      clusterGroup.label = '🧩 19 מקבצי למידה (לפי עדיפות)';
+      for (const dom of domains) {
+        for (const cl of dom.clusters || []) {
+          const opt = document.createElement('option');
+          opt.value = `${CLUSTER_FILTER_PREFIX}${cl.id}`;
+          opt.textContent = `${cl.emoji} ${dom.order}.${cl.priorityOrder || ''} ${cl.name}`;
+          clusterGroup.appendChild(opt);
+        }
+      }
+      studyCatSelect.appendChild(clusterGroup);
     }
 
     if (Array.isArray(categories) && categories.length > 0) {

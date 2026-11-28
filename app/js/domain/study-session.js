@@ -5,11 +5,11 @@
  */
 
 import { shuffleArray, getShuffledQuestionOptions } from './shuffle.js';
-import { filterQuestionsPool, parseTopicFilterValue } from './question-pool.js';
+import { filterQuestionsPool, getClusterMeta, parseTopicFilterValue } from './question-pool.js';
 import { recordMistakeAddition, recordMistakeRemoval } from './sync-merge.js';
 
 /**
- * Builds a freshly shuffled study deck filtered by domain, legacy category, or `mistakesOnly` (STUDY-01).
+ * Builds a freshly shuffled study deck filtered by domain, cluster, legacy category, or `mistakesOnly` (STUDY-01).
  */
 export function createStudyDeck({
   allQuestions = [],
@@ -17,18 +17,34 @@ export function createStudyDeck({
   mistakes = new Set(),
   selectedCategory = 'ALL',
   selectedDomain = 'ALL',
+  selectedCluster = 'ALL',
   mistakesOnly = false,
   rng = Math.random,
 } = {}) {
   const parsed = parseTopicFilterValue(selectedCategory);
+  const explicitClusterMeta =
+    selectedCluster && selectedCluster !== 'ALL' ? getClusterMeta(selectedCluster) : null;
   const effectiveDomain =
-    selectedDomain && selectedDomain !== 'ALL' ? selectedDomain : parsed.domain;
-  const effectiveCategory = selectedDomain && selectedDomain !== 'ALL' ? 'ALL' : parsed.category;
+    selectedDomain && selectedDomain !== 'ALL'
+      ? selectedDomain
+      : explicitClusterMeta
+        ? explicitClusterMeta.domainName
+        : parsed.domain;
+  const effectiveCluster = explicitClusterMeta
+    ? explicitClusterMeta.name
+    : selectedCluster && selectedCluster !== 'ALL'
+      ? selectedCluster
+      : parsed.cluster;
+  const effectiveCategory =
+    (selectedDomain && selectedDomain !== 'ALL') || (selectedCluster && selectedCluster !== 'ALL')
+      ? 'ALL'
+      : parsed.category;
 
   const pool = filterQuestionsPool({
     allQuestions,
     savedExams,
     domain: mistakesOnly ? 'ALL' : effectiveDomain,
+    cluster: mistakesOnly ? 'ALL' : effectiveCluster,
     category: mistakesOnly ? 'ALL' : effectiveCategory,
     mistakesOnly: Boolean(mistakesOnly),
     mistakes,
@@ -98,6 +114,11 @@ export function answerStudyQuestion({
     nextDomainStats[dom] = { ...stats };
   }
 
+  const nextClusterStats = {};
+  for (const [clId, stats] of Object.entries(userStats?.clusterStats || {})) {
+    nextClusterStats[clId] = { ...stats };
+  }
+
   const cat = q.category || 'כללי';
   if (!nextCategoryStats[cat]) {
     nextCategoryStats[cat] = { correct: 0, total: 0 };
@@ -111,6 +132,17 @@ export function answerStudyQuestion({
     nextDomainStats[q.domain].total++;
     if (isCorrect) {
       nextDomainStats[q.domain].correct++;
+    }
+  }
+
+  const clusterMeta = getClusterMeta(q.domain, q.cluster);
+  if (clusterMeta) {
+    if (!nextClusterStats[clusterMeta.id]) {
+      nextClusterStats[clusterMeta.id] = { correct: 0, total: 0 };
+    }
+    nextClusterStats[clusterMeta.id].total++;
+    if (isCorrect) {
+      nextClusterStats[clusterMeta.id].correct++;
     }
   }
 
@@ -151,6 +183,7 @@ export function answerStudyQuestion({
       lastResetAt: Number(userStats?.lastResetAt) || 0,
       categoryStats: nextCategoryStats,
       domainStats: nextDomainStats,
+      clusterStats: nextClusterStats,
     },
   };
 }

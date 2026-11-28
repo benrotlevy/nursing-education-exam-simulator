@@ -3,7 +3,7 @@
  * Pure filtering, source discovery, and saved-exam quarantine isolation (POOL-03..POOL-05).
  */
 
-import { DOMAIN_FILTER_PREFIX, EXAM_DOMAINS, LIMITS } from '../config.js';
+import { CLUSTER_FILTER_PREFIX, DOMAIN_FILTER_PREFIX, EXAM_DOMAINS, LIMITS } from '../config.js';
 
 /**
  * Resolves an official exam domain entry by short ID (`D1`..`D5`) or exact Hebrew name.
@@ -26,24 +26,73 @@ export function resolveDomainName(domainIdOrName) {
 }
 
 /**
- * Parses a unified topic dropdown filter value (`ALL`, `domain:D1`, or legacy category name)
- * into separate `{ domain, category }` filter fields.
+ * Resolves an official learning-map cluster by cluster ID (e.g., `D1_C1`)
+ * or `(domainIdOrName, clusterName)` pair, enriching it with parent domain metadata.
+ * @param {string} clusterIdOrDomain
+ * @param {string} [clusterName]
+ * @returns {Object|null}
+ */
+export function getClusterMeta(clusterIdOrDomain, clusterName) {
+  if (!clusterIdOrDomain || typeof clusterIdOrDomain !== 'string') return null;
+  const first = clusterIdOrDomain.trim();
+
+  if (clusterName === undefined) {
+    for (const dom of EXAM_DOMAINS) {
+      const found = (dom.clusters || []).find((c) => c.id === first);
+      if (found) {
+        return {
+          ...found,
+          domainId: dom.id,
+          domainName: dom.name,
+          domainShortName: dom.shortName,
+          domainWeight: dom.weight,
+        };
+      }
+    }
+    return null;
+  }
+
+  if (!clusterName || typeof clusterName !== 'string') return null;
+  const dom = getDomainMeta(first);
+  if (!dom) return null;
+  const target = clusterName.trim();
+  const found = (dom.clusters || []).find((c) => c.name === target || c.id === target);
+  if (!found) return null;
+  return {
+    ...found,
+    domainId: dom.id,
+    domainName: dom.name,
+    domainShortName: dom.shortName,
+    domainWeight: dom.weight,
+  };
+}
+
+/**
+ * Parses a unified topic dropdown filter value (`ALL`, `domain:D1`, `cluster:D1_C1`, or legacy category name)
+ * into separate `{ domain, cluster, category }` filter fields.
  * @param {string} [filterValue='ALL']
- * @returns {{ domain: string, category: string }}
+ * @returns {{ domain: string, cluster: string, category: string }}
  */
 export function parseTopicFilterValue(filterValue = 'ALL') {
   if (!filterValue || filterValue === 'ALL') {
-    return { domain: 'ALL', category: 'ALL' };
+    return { domain: 'ALL', cluster: 'ALL', category: 'ALL' };
   }
   const str = String(filterValue);
+  if (str.startsWith(CLUSTER_FILTER_PREFIX)) {
+    const rawCluster = str.slice(CLUSTER_FILTER_PREFIX.length);
+    const meta = getClusterMeta(rawCluster);
+    if (meta) {
+      return { domain: meta.domainName, cluster: meta.name, category: 'ALL' };
+    }
+  }
   if (str.startsWith(DOMAIN_FILTER_PREFIX)) {
     const rawDomain = str.slice(DOMAIN_FILTER_PREFIX.length);
     const resolved = resolveDomainName(rawDomain);
     if (resolved) {
-      return { domain: resolved, category: 'ALL' };
+      return { domain: resolved, cluster: 'ALL', category: 'ALL' };
     }
   }
-  return { domain: 'ALL', category: str };
+  return { domain: 'ALL', cluster: 'ALL', category: str };
 }
 
 /**
@@ -220,15 +269,27 @@ export function filterQuestionsPool({
   source = 'ALL',
   category = 'ALL',
   domain = 'ALL',
+  cluster = 'ALL',
   mistakesOnly = false,
   mistakes = new Set(),
 } = {}) {
   let pool = getActiveQuestionPool(allQuestions, savedExams);
 
   const parsed = parseTopicFilterValue(category);
+  const explicitClusterMeta = cluster && cluster !== 'ALL' ? getClusterMeta(cluster) : null;
   const effectiveDomain =
-    domain && domain !== 'ALL' ? resolveDomainName(domain) || domain : parsed.domain;
-  const effectiveCategory = domain && domain !== 'ALL' ? 'ALL' : parsed.category;
+    domain && domain !== 'ALL'
+      ? resolveDomainName(domain) || domain
+      : explicitClusterMeta
+        ? explicitClusterMeta.domainName
+        : parsed.domain;
+  const effectiveCluster = explicitClusterMeta
+    ? explicitClusterMeta.name
+    : cluster && cluster !== 'ALL'
+      ? cluster
+      : parsed.cluster;
+  const effectiveCategory =
+    (domain && domain !== 'ALL') || (cluster && cluster !== 'ALL') ? 'ALL' : parsed.category;
 
   if (source && source !== 'ALL') {
     pool = pool.filter((q) => q.source === source);
@@ -236,6 +297,10 @@ export function filterQuestionsPool({
 
   if (effectiveDomain && effectiveDomain !== 'ALL') {
     pool = pool.filter((q) => q.domain === effectiveDomain);
+  }
+
+  if (effectiveCluster && effectiveCluster !== 'ALL') {
+    pool = pool.filter((q) => q.cluster === effectiveCluster);
   }
 
   if (effectiveCategory && effectiveCategory !== 'ALL') {

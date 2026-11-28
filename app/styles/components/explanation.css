@@ -210,6 +210,30 @@
   flex: 1;
 }
 
+/* Syllabus reading reference card inside explanation details */
+.expl-reading-ref {
+  margin-top: 10px;
+  background: #f5f3ff;
+  border: 1px solid #ddd6fe;
+  border-right: 4px solid #7c3aed;
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+.expl-reading-ref-header {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #5b21b6;
+  margin-bottom: 4px;
+}
+
+.expl-reading-ref-sources {
+  font-size: 0.84rem;
+  color: #4c1d95;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 /* 3. Original source note */
 .expl-original-tag {
   background: #f8fafc;

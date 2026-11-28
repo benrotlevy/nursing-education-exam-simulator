@@ -26,5 +26,17 @@ describe('app/js/domain/ai-prompt.js — Study Mode AI Consultation Prompt (STUD
     assert.ok(prompt.includes('  א. שיפור הלמידה תוך כדי התהליך'));
     assert.ok(prompt.includes('  ד. דירוג כיתתי'));
     assert.ok(prompt.includes('Encyclopedia of Nursing Education (2015)'));
+    assert.ok(prompt.includes('מסגרת 5 השאלות'));
+
+    const taggedPrompt = formatQuestionForAI(
+      {
+        ...question,
+        domain: 'מודלים, גישות ושיטות הוראה והדרכה',
+        cluster: 'תיאוריות וגישות ללמידה',
+      },
+      displayedOptions
+    );
+    assert.ok(taggedPrompt.includes('מראי מקום רשמיים במקבץ:'));
+    assert.ok(taggedPrompt.includes('Smith et al. (2015), pp. 25–28'));
   });
 });

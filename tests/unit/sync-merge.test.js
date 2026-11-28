@@ -194,6 +194,36 @@ describe('app/js/domain/sync-merge.js — Timestamped Mistake Deletion & Reset P
     assert.deepEqual(merged.userStats.domainStats['מנהיגות חינוכית'], { correct: 5, total: 8 });
     assert.deepEqual(merged.userStats.domainStats['משוב והערכה'], { correct: 4, total: 4 });
 
+    const clusterMerged = mergeCloudAndLocalProgress(
+      {
+        userStats: {
+          totalAnswered: 5,
+          totalCorrect: 4,
+          examsCompleted: 1,
+          lastResetAt: 0,
+          categoryStats: {},
+          domainStats: {},
+          clusterStats: { D1_C1: { correct: 4, total: 5 } },
+        },
+      },
+      {
+        userStats: {
+          totalAnswered: 6,
+          totalCorrect: 5,
+          examsCompleted: 1,
+          lastResetAt: 0,
+          categoryStats: {},
+          domainStats: {},
+          clusterStats: {
+            D1_C1: { correct: 3, total: 5 },
+            D2_C1: { correct: 2, total: 2 },
+          },
+        },
+      }
+    );
+    assert.deepEqual(clusterMerged.userStats.clusterStats.D1_C1, { correct: 4, total: 5 });
+    assert.deepEqual(clusterMerged.userStats.clusterStats.D2_C1, { correct: 2, total: 2 });
+
     const resetMerged = mergeCloudAndLocalProgress(
       {
         userStats: {
