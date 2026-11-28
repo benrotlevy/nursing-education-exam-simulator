@@ -49,6 +49,8 @@ describe('app/js/services/question-repository.js & tools/build-questions.js', ()
       id: 'q_001',
       source: 'test',
       category: 'תיאוריות למידה ולמידת מבוגרים',
+      domain: 'מודלים, גישות ושיטות הוראה והדרכה',
+      cluster: 'תיאוריות וגישות ללמידה',
       question: 'שאלה?',
       options: ['א', 'ב', 'ג', 'ד'],
       correctIndex: 0,
@@ -65,12 +67,22 @@ describe('app/js/services/question-repository.js & tools/build-questions.js', ()
       () => compileQuestionsDataset([{ ...validItem, category: 'קטגוריה לא קיימת' }]),
       /Invalid category on q_001/
     );
+    assert.throws(
+      () => compileQuestionsDataset([{ ...validItem, domain: 'תחום לא קיים' }]),
+      /Invalid domain on q_001/
+    );
+    assert.throws(
+      () => compileQuestionsDataset([{ ...validItem, cluster: 'מקבץ לא קיים' }]),
+      /Invalid cluster on q_001/
+    );
   });
 
   it('compileQuestionsDataset filters out syllabusStatus: legacy items and preserves legacyRescue flag', () => {
     const base = {
       source: 'test',
       category: 'תיאוריות למידה ולמידת מבוגרים',
+      domain: 'מודלים, גישות ושיטות הוראה והדרכה',
+      cluster: 'תיאוריות וגישות ללמידה',
       question: 'שאלה תקינה לבדיקה?',
       options: ['א', 'ב', 'ג', 'ד'],
       correctIndex: 0,

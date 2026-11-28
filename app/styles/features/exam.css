@@ -275,6 +275,74 @@
   flex-wrap: wrap;
 }
 
+.results-domain-breakdown {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  margin-bottom: 22px;
+}
+
+.results-domain-title {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin-bottom: 12px;
+}
+
+.results-domain-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.results-domain-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.results-domain-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.results-domain-weight {
+  background: #ede9fe;
+  color: #5b21b6;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 9999px;
+}
+
+.results-domain-score {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.results-domain-score.is-good {
+  color: #15803d;
+}
+
+.results-domain-score.is-mid {
+  color: #b45309;
+}
+
+.results-domain-score.is-low {
+  color: #b91c1c;
+}
+
 .results-actions .btn {
   flex: 1;
   min-width: 180px;

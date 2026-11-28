@@ -25,6 +25,7 @@ export function createInitialState() {
       examsCompleted: 0,
       lastResetAt: 0,
       categoryStats: {},
+      domainStats: {},
     },
     activeTab: 'exam',
     activeExamScreen: 'SETUP', // 'SETUP' | 'ACTIVE' | 'RESULTS'
@@ -32,6 +33,8 @@ export function createInitialState() {
       isSavedExam: false,
       savedExamId: null,
       savedExamTitle: null,
+      isBlueprint: false,
+      blueprintMeta: null,
       questions: [],
       currentIndex: 0,
       userAnswers: {},

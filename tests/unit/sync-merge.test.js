@@ -164,4 +164,58 @@ describe('app/js/domain/sync-merge.js — Timestamped Mistake Deletion & Reset P
     assert.equal(merged.savedExams[0].score, 92);
     assert.equal(merged.releasedSavedExams['שחזור מבחן 2024'], 2000);
   });
+
+  it('merges userStats.domainStats across devices and clears domainStats on newer lastResetAt [DOMAIN-SYNC-01]', () => {
+    const merged = mergeCloudAndLocalProgress(
+      {
+        userStats: {
+          totalAnswered: 10,
+          totalCorrect: 7,
+          examsCompleted: 1,
+          lastResetAt: 0,
+          categoryStats: {},
+          domainStats: { 'מנהיגות חינוכית': { correct: 5, total: 7 } },
+        },
+      },
+      {
+        userStats: {
+          totalAnswered: 12,
+          totalCorrect: 8,
+          examsCompleted: 1,
+          lastResetAt: 0,
+          categoryStats: {},
+          domainStats: {
+            'מנהיגות חינוכית': { correct: 4, total: 8 },
+            'משוב והערכה': { correct: 4, total: 4 },
+          },
+        },
+      }
+    );
+    assert.deepEqual(merged.userStats.domainStats['מנהיגות חינוכית'], { correct: 5, total: 8 });
+    assert.deepEqual(merged.userStats.domainStats['משוב והערכה'], { correct: 4, total: 4 });
+
+    const resetMerged = mergeCloudAndLocalProgress(
+      {
+        userStats: {
+          totalAnswered: 0,
+          totalCorrect: 0,
+          examsCompleted: 0,
+          lastResetAt: 9000,
+          categoryStats: {},
+          domainStats: {},
+        },
+      },
+      {
+        userStats: {
+          totalAnswered: 12,
+          totalCorrect: 8,
+          examsCompleted: 1,
+          lastResetAt: 1000,
+          categoryStats: {},
+          domainStats: { 'משוב והערכה': { correct: 4, total: 4 } },
+        },
+      }
+    );
+    assert.deepEqual(resetMerged.userStats.domainStats, {});
+  });
 });

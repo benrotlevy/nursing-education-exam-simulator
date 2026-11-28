@@ -25,6 +25,6 @@ describe('app/js/domain/ai-prompt.js — Study Mode AI Consultation Prompt (STUD
     assert.ok(prompt.includes('מהי מטרתו המרכזית של משוב מעצב'));
     assert.ok(prompt.includes('  א. שיפור הלמידה תוך כדי התהליך'));
     assert.ok(prompt.includes('  ד. דירוג כיתתי'));
-    assert.ok(prompt.includes('רמי אבירם, Bastable, Billings & Halstead'));
+    assert.ok(prompt.includes('Encyclopedia of Nursing Education (2015)'));
   });
 });

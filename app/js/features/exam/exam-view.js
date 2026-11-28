@@ -3,7 +3,9 @@
  * Pure DOM rendering functions for Exam Setup, Active Exam, Quick Grid, and Exam Results screens.
  */
 
-import { OPTION_LETTERS } from '../../config.js';
+import { DOMAIN_FILTER_PREFIX, EXAM_DOMAINS, OPTION_LETTERS } from '../../config.js';
+import { computeExamDomainBreakdown } from '../../domain/exam-session.js';
+import { getDomainMeta } from '../../domain/question-pool.js';
 import { getShuffledQuestionOptions } from '../../domain/shuffle.js';
 import { escapeHTML } from '../../ui/dom.js';
 import { renderExplanationHTML } from '../../ui/explanation-card.js';
@@ -12,6 +14,7 @@ export function populateExamSetupSelectors({
   document = globalThis.document,
   sources = [],
   categories = [],
+  domains = EXAM_DOMAINS,
 } = {}) {
   const sourceSelect = document?.getElementById('examSourceSelect');
   if (sourceSelect) {
@@ -26,12 +29,30 @@ export function populateExamSetupSelectors({
 
   const examCatSelect = document?.getElementById('examCategorySelect');
   if (examCatSelect) {
-    examCatSelect.innerHTML = '<option value="ALL">כל הנושאים</option>';
-    for (const cat of categories) {
-      const opt = document.createElement('option');
-      opt.value = cat;
-      opt.textContent = cat;
-      examCatSelect.appendChild(opt);
+    examCatSelect.innerHTML = '<option value="ALL">כל התחומים והנושאים</option>';
+
+    if (Array.isArray(domains) && domains.length > 0) {
+      const domainGroup = document.createElement('optgroup');
+      domainGroup.label = '🎯 5 תחומי המבחן הממשלתי (לפי משקל)';
+      for (const dom of domains) {
+        const opt = document.createElement('option');
+        opt.value = `${DOMAIN_FILTER_PREFIX}${dom.id}`;
+        opt.textContent = `${dom.order}. ${dom.name} (${dom.weight}%)`;
+        domainGroup.appendChild(opt);
+      }
+      examCatSelect.appendChild(domainGroup);
+    }
+
+    if (Array.isArray(categories) && categories.length > 0) {
+      const catGroup = document.createElement('optgroup');
+      catGroup.label = '📚 קטגוריות נושאיות';
+      for (const cat of categories) {
+        const opt = document.createElement('option');
+        opt.value = cat;
+        opt.textContent = cat;
+        catGroup.appendChild(opt);
+      }
+      examCatSelect.appendChild(catGroup);
     }
   }
 }
@@ -62,6 +83,17 @@ export function renderActiveExamQuestion({ document = globalThis.document, exam 
   const progressBarEl = document?.getElementById('examProgressBar');
   if (progressBarEl) {
     progressBarEl.style.width = `${(answeredCount / total) * 100}%`;
+  }
+
+  const domainEl = document?.getElementById('examQDomain');
+  if (domainEl) {
+    const domMeta = getDomainMeta(q.domain);
+    if (domMeta) {
+      domainEl.textContent = `${domMeta.shortName} (${domMeta.weight}%)`;
+      domainEl.style.display = 'inline-flex';
+    } else {
+      domainEl.style.display = 'none';
+    }
   }
 
   const catEl = document?.getElementById('examQCategory');
@@ -215,6 +247,44 @@ export function renderExamResultsView({
     }
   }
 
+  const subtitleMsgEl = document?.getElementById('resSubtitleMsg');
+  if (subtitleMsgEl) {
+    subtitleMsgEl.textContent = exam?.isBlueprint
+      ? 'להלן סיכום התוצאות לפי 5 תחומי המבחן הממשלתי והסברים לכל שאלה:'
+      : 'להלן סיכום התוצאות והשאלות שטעית בהן:';
+  }
+
+  const domainBreakdownEl = document?.getElementById('examResultsDomainBreakdown');
+  if (domainBreakdownEl) {
+    const breakdown = computeExamDomainBreakdown(exam);
+    if (breakdown.length > 0) {
+      const rowsHtml = breakdown
+        .map((row) => {
+          const scoreClass = row.pct >= 80 ? 'is-good' : row.pct >= 65 ? 'is-mid' : 'is-low';
+          return `
+            <div class="results-domain-row">
+              <div class="results-domain-name">
+                <span>${row.order}. ${escapeHTML(row.shortName)}</span>
+                <span class="results-domain-weight">${row.weight}%</span>
+              </div>
+              <div class="results-domain-score ${scoreClass}">
+                <bdi dir="ltr">${row.correct}/${row.total}</bdi> (${row.pct}%)
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+      domainBreakdownEl.innerHTML = `
+        <div class="results-domain-title">📊 התפלגות ציונים לפי תחומי המבחן הממשלתי:</div>
+        <div class="results-domain-grid">${rowsHtml}</div>
+      `;
+      domainBreakdownEl.style.display = 'block';
+    } else {
+      domainBreakdownEl.innerHTML = '';
+      domainBreakdownEl.style.display = 'none';
+    }
+  }
+
   const banner = document?.getElementById('savedExamResultsBanner');
   if (banner) {
     banner.style.display = exam?.isSavedExam && exam?.savedExamId ? 'flex' : 'none';
@@ -226,6 +296,8 @@ export function renderExamResultsView({
 export function renderExamReviewList({ document = globalThis.document, exam } = {}) {
   const list = document?.getElementById('examReviewList');
   if (!list || !exam || !Array.isArray(exam.questions)) return;
+
+  const domainShortByName = new Map(EXAM_DOMAINS.map((d) => [d.name, d.shortName]));
 
   const cardsHtml = exam.questions
     .map((q, idx) => {
@@ -261,10 +333,15 @@ export function renderExamReviewList({ document = globalThis.document, exam } = 
         })
         .join('');
 
+      const domShortName = q.domain ? domainShortByName.get(q.domain) : null;
+      const metaLabel = domShortName
+        ? `שאלה ${idx + 1} &bull; ${escapeHTML(domShortName)} &bull; ${escapeHTML(q.category)}`
+        : `שאלה ${idx + 1} &bull; ${escapeHTML(q.category)}`;
+
       return `
         <div class="review-item ${isCorrect ? 'was-correct' : 'was-wrong'}">
           <div class="review-item-header">
-            <span class="review-item-meta">שאלה ${idx + 1} &bull; ${escapeHTML(q.category)}</span>
+            <span class="review-item-meta">${metaLabel}</span>
             ${statusText}
           </div>
           <div class="review-item-question">${escapeHTML(q.question)}</div>

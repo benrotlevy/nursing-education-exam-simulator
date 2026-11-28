@@ -3,6 +3,7 @@
  * Orchestrates Exam Setup, Active Exam interactions, Grading, and Results Review.
  */
 
+import { parseTopicFilterValue } from '../../domain/question-pool.js';
 import {
   createExamSession,
   ensureExamQuestionShuffle,
@@ -29,6 +30,13 @@ export function createExamController({
   confirmAction,
   onProgressChanged,
 } = {}) {
+  function syncBlueprintNoticeUI() {
+    const notice = document?.getElementById('examBlueprintNotice');
+    if (!notice) return;
+    const checkedRadio = document?.querySelector('input[name="examCount"]:checked');
+    notice.style.display = checkedRadio?.value === 'BLUEPRINT_100' ? 'block' : 'none';
+  }
+
   function syncActiveExamDOM() {
     const state = store.getState();
     const cachedExam = ensureExamQuestionShuffle(state.currentExam, state.currentExam.currentIndex);
@@ -45,22 +53,34 @@ export function createExamController({
   function startExam() {
     const state = store.getState();
     const sourceVal = document?.getElementById('examSourceSelect')?.value || 'ALL';
-    const catVal = document?.getElementById('examCategorySelect')?.value || 'ALL';
+    const rawTopicVal = document?.getElementById('examCategorySelect')?.value || 'ALL';
     const checkedRadio = document?.querySelector('input[name="examCount"]:checked');
     const countVal = checkedRadio ? checkedRadio.value : '10';
+    const isBlueprint = countVal === 'BLUEPRINT_100';
+    const parsedTopic = isBlueprint
+      ? { domain: 'ALL', category: 'ALL' }
+      : parseTopicFilterValue(rawTopicVal);
 
     const result = createExamSession({
       allQuestions: state.allQuestions,
       savedExams: state.savedExams,
       mistakes: state.mistakes,
       source: sourceVal,
-      category: catVal,
+      category: parsedTopic.category,
+      domain: parsedTopic.domain,
       countChoice: countVal,
+      blueprintMode: isBlueprint,
     });
 
     if (!result.ok) {
       toast.showToast(result.message);
       return false;
+    }
+
+    if (isBlueprint && result.exam?.blueprintMeta?.hasShortfall) {
+      toast.showToast(
+        `סימולציית המבחן הממשלתי נבנתה עם ${result.exam.questions.length} שאלות (מותאם למאגר הפנוי).`
+      );
     }
 
     const cachedExam = ensureExamQuestionShuffle(result.exam, 0);
@@ -225,6 +245,8 @@ export function createExamController({
       isSavedExam: false,
       savedExamId: null,
       savedExamTitle: null,
+      isBlueprint: false,
+      blueprintMeta: null,
       questions: [],
       currentIndex: 0,
       userAnswers: {},
@@ -289,6 +311,7 @@ export function createExamController({
 
   return {
     startExam,
+    syncBlueprintNoticeUI,
     selectExamOption,
     toggleEliminateExamOption,
     toggleExamFlag,

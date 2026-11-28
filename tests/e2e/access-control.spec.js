@@ -269,7 +269,7 @@ test.describe('ACCESS-CONTROL E2E: Demo Mode, Telegram Approval Request & Encryp
     await expect(savedAddBtn).toHaveCSS('pointer-events', 'none');
     await expect(page.locator('input[name="examCount"][value="10"]')).toBeEnabled();
     await expect(page.locator('input[name="examCount"][value="10"]')).toBeChecked();
-    for (const lockedVal of ['25', '50', '100']) {
+    for (const lockedVal of ['25', '50', '100', 'BLUEPRINT_100']) {
       await expect(page.locator(`input[name="examCount"][value="${lockedVal}"]`)).toBeDisabled();
     }
 
@@ -427,7 +427,7 @@ test.describe('ACCESS-CONTROL E2E: Demo Mode, Telegram Approval Request & Encryp
     await expect(
       page.locator('#savedAddSection button[data-action="add-saved-exam"]')
     ).toBeEnabled();
-    for (const unlockedVal of ['25', '50', '100']) {
+    for (const unlockedVal of ['25', '50', '100', 'BLUEPRINT_100']) {
       await expect(page.locator(`input[name="examCount"][value="${unlockedVal}"]`)).toBeEnabled();
     }
   });

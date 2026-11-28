@@ -3,7 +3,48 @@
  * Pure filtering, source discovery, and saved-exam quarantine isolation (POOL-03..POOL-05).
  */
 
-import { LIMITS } from '../config.js';
+import { DOMAIN_FILTER_PREFIX, EXAM_DOMAINS, LIMITS } from '../config.js';
+
+/**
+ * Resolves an official exam domain entry by short ID (`D1`..`D5`) or exact Hebrew name.
+ * @param {string} domainIdOrName
+ * @returns {Object|null}
+ */
+export function getDomainMeta(domainIdOrName) {
+  if (!domainIdOrName || typeof domainIdOrName !== 'string') return null;
+  const trimmed = domainIdOrName.trim();
+  return EXAM_DOMAINS.find((d) => d.id === trimmed || d.name === trimmed) || null;
+}
+
+/**
+ * Resolves a domain ID or name to its canonical Hebrew domain name.
+ * @param {string} domainIdOrName
+ * @returns {string}
+ */
+export function resolveDomainName(domainIdOrName) {
+  return getDomainMeta(domainIdOrName)?.name || '';
+}
+
+/**
+ * Parses a unified topic dropdown filter value (`ALL`, `domain:D1`, or legacy category name)
+ * into separate `{ domain, category }` filter fields.
+ * @param {string} [filterValue='ALL']
+ * @returns {{ domain: string, category: string }}
+ */
+export function parseTopicFilterValue(filterValue = 'ALL') {
+  if (!filterValue || filterValue === 'ALL') {
+    return { domain: 'ALL', category: 'ALL' };
+  }
+  const str = String(filterValue);
+  if (str.startsWith(DOMAIN_FILTER_PREFIX)) {
+    const rawDomain = str.slice(DOMAIN_FILTER_PREFIX.length);
+    const resolved = resolveDomainName(rawDomain);
+    if (resolved) {
+      return { domain: resolved, category: 'ALL' };
+    }
+  }
+  return { domain: 'ALL', category: str };
+}
 
 /**
  * Returns a Set of all question IDs currently quarantined inside `savedExams`.
@@ -162,12 +203,13 @@ export function reconcileUserProgressWithCatalog({
 }
 
 /**
- * Filters the active (non-quarantined) question pool by source, category, and mistakesOnly.
+ * Filters the active (non-quarantined) question pool by source, official domain, category, and mistakesOnly.
  * @param {Object} options
  * @param {Array<Object>} options.allQuestions
  * @param {Array<Object>} [options.savedExams=[]]
  * @param {string} [options.source='ALL']
  * @param {string} [options.category='ALL']
+ * @param {string} [options.domain='ALL']
  * @param {boolean} [options.mistakesOnly=false]
  * @param {Set<string>} [options.mistakes=new Set()]
  * @returns {Array<Object>}
@@ -177,17 +219,27 @@ export function filterQuestionsPool({
   savedExams = [],
   source = 'ALL',
   category = 'ALL',
+  domain = 'ALL',
   mistakesOnly = false,
   mistakes = new Set(),
 } = {}) {
   let pool = getActiveQuestionPool(allQuestions, savedExams);
 
+  const parsed = parseTopicFilterValue(category);
+  const effectiveDomain =
+    domain && domain !== 'ALL' ? resolveDomainName(domain) || domain : parsed.domain;
+  const effectiveCategory = domain && domain !== 'ALL' ? 'ALL' : parsed.category;
+
   if (source && source !== 'ALL') {
     pool = pool.filter((q) => q.source === source);
   }
 
-  if (category && category !== 'ALL') {
-    pool = pool.filter((q) => q.category === category);
+  if (effectiveDomain && effectiveDomain !== 'ALL') {
+    pool = pool.filter((q) => q.domain === effectiveDomain);
+  }
+
+  if (effectiveCategory && effectiveCategory !== 'ALL') {
+    pool = pool.filter((q) => q.category === effectiveCategory);
   }
 
   if (mistakesOnly) {

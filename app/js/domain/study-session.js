@@ -5,28 +5,34 @@
  */
 
 import { shuffleArray, getShuffledQuestionOptions } from './shuffle.js';
-import { getActiveQuestionPool } from './question-pool.js';
+import { filterQuestionsPool, parseTopicFilterValue } from './question-pool.js';
 import { recordMistakeAddition, recordMistakeRemoval } from './sync-merge.js';
 
 /**
- * Builds a freshly shuffled study deck filtered by category or `mistakesOnly` (STUDY-01).
+ * Builds a freshly shuffled study deck filtered by domain, legacy category, or `mistakesOnly` (STUDY-01).
  */
 export function createStudyDeck({
   allQuestions = [],
   savedExams = [],
   mistakes = new Set(),
   selectedCategory = 'ALL',
+  selectedDomain = 'ALL',
   mistakesOnly = false,
   rng = Math.random,
 } = {}) {
-  let pool = getActiveQuestionPool(allQuestions, savedExams);
+  const parsed = parseTopicFilterValue(selectedCategory);
+  const effectiveDomain =
+    selectedDomain && selectedDomain !== 'ALL' ? selectedDomain : parsed.domain;
+  const effectiveCategory = selectedDomain && selectedDomain !== 'ALL' ? 'ALL' : parsed.category;
 
-  if (mistakesOnly) {
-    const mistakeSet = mistakes instanceof Set ? mistakes : new Set(mistakes);
-    pool = pool.filter((q) => mistakeSet.has(q.id));
-  } else if (selectedCategory && selectedCategory !== 'ALL') {
-    pool = pool.filter((q) => q.category === selectedCategory);
-  }
+  const pool = filterQuestionsPool({
+    allQuestions,
+    savedExams,
+    domain: mistakesOnly ? 'ALL' : effectiveDomain,
+    category: mistakesOnly ? 'ALL' : effectiveCategory,
+    mistakesOnly: Boolean(mistakesOnly),
+    mistakes,
+  });
 
   return {
     questions: shuffleArray(pool, rng),
@@ -87,11 +93,26 @@ export function answerStudyQuestion({
     nextCategoryStats[cat] = { ...stats };
   }
 
+  const nextDomainStats = {};
+  for (const [dom, stats] of Object.entries(userStats?.domainStats || {})) {
+    nextDomainStats[dom] = { ...stats };
+  }
+
   const cat = q.category || 'כללי';
   if (!nextCategoryStats[cat]) {
     nextCategoryStats[cat] = { correct: 0, total: 0 };
   }
   nextCategoryStats[cat].total++;
+
+  if (q.domain) {
+    if (!nextDomainStats[q.domain]) {
+      nextDomainStats[q.domain] = { correct: 0, total: 0 };
+    }
+    nextDomainStats[q.domain].total++;
+    if (isCorrect) {
+      nextDomainStats[q.domain].correct++;
+    }
+  }
 
   const totalAnswered = (Number(userStats?.totalAnswered) || 0) + 1;
   let totalCorrect = Number(userStats?.totalCorrect) || 0;
@@ -129,6 +150,7 @@ export function answerStudyQuestion({
       examsCompleted: Number(userStats?.examsCompleted) || 0,
       lastResetAt: Number(userStats?.lastResetAt) || 0,
       categoryStats: nextCategoryStats,
+      domainStats: nextDomainStats,
     },
   };
 }

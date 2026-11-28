@@ -139,15 +139,15 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="examCategorySelect">סינון לפי נושא / קטגוריה:</label>
+          <label class="form-label" for="examCategorySelect">סינון לפי תחום במבחן הממשלתי / נושא:</label>
           <select id="examCategorySelect" class="form-select">
-            <option value="ALL">כל הנושאים</option>
-            <!-- Dynamic categories added via JS -->
+            <option value="ALL">כל התחומים והנושאים</option>
+            <!-- Dynamic domains and categories added via JS -->
           </select>
         </div>
 
         <div class="form-group">
-          <label class="form-label">כמות שאלות במבחן:</label>
+          <label class="form-label">כמות שאלות ומסלול מבחן:</label>
           <div class="pill-group">
             <label class="pill-option">
               <input type="radio" name="examCount" value="10" checked>
@@ -165,10 +165,17 @@
               <input type="radio" name="examCount" value="100">
               <span class="pill-badge">100 שאלות (מבחן מלא)</span>
             </label>
+            <label class="pill-option pill-option-blueprint">
+              <input type="radio" name="examCount" value="BLUEPRINT_100" id="examBlueprintOption">
+              <span class="pill-badge pill-badge-blueprint">🎯 סימולציית מבחן ממשלתי (100 שאלות &bull; <bdi dir="ltr">40/22/20/9/9</bdi>)</span>
+            </label>
             <label class="pill-option">
               <input type="radio" name="examCount" value="MISTAKES_ONLY" id="examMistakesOption">
               <span class="pill-badge" id="examMistakesPill">מאגר טעויות בלבד (0)</span>
             </label>
+          </div>
+          <div id="examBlueprintNotice" class="blueprint-info-note" style="display:none;">
+            🎯 <strong>סימולציה נאמנה למפת הבחינה של מנהל הסיעוד:</strong> 40 שאלות בהוראה ושיטות הדרכה, 22 במנהיגות חינוכית, 20 בערכים/אתיקה/חוקים, 9 בניהול ההתנסות הקלינית, ו-9 במשוב והערכה.
           </div>
         </div>
 
@@ -198,6 +205,7 @@
         <!-- Question Header -->
         <div class="q-header">
           <div class="q-meta">
+            <span class="badge badge-domain" id="examQDomain" style="display:none;">תחום</span>
             <span class="badge badge-category" id="examQCategory">קטגוריה</span>
             <span class="badge badge-source" id="examQSource">מקור</span>
             <span class="badge badge-unverified" id="examQUnverified" style="display:none;">פתרון משוער</span>
@@ -278,6 +286,10 @@
             <div class="stat-metric-val" id="resTotalCount">0</div>
             <div class="stat-metric-label">סך הכל שאלות</div>
           </div>
+        </div>
+
+        <div id="examResultsDomainBreakdown" class="results-domain-breakdown" style="display:none;">
+          <!-- Dynamically populated official domain breakdown -->
         </div>
 
         <!-- Saved Exam Release Banner -->
@@ -395,6 +407,7 @@
         <!-- Question Box -->
         <div class="q-header">
           <div class="q-meta">
+            <span class="badge badge-domain" id="studyQDomain" style="display:none;">תחום</span>
             <span class="badge badge-category" id="studyQCategory">קטגוריה</span>
             <span class="badge badge-source" id="studyQSource">מקור</span>
             <span class="badge badge-unverified" id="studyQUnverified" style="display:none;">פתרון משוער</span>
@@ -455,7 +468,7 @@
     <section id="screenStats" class="screen">
       <div class="card">
         <h2 class="card-title">דשבורד סטטיסטיקה והתקדמות</h2>
-        <p class="card-subtitle">מעקב ביצועים וניתוח נקודות תורפה לפי 6 קטגוריות הליבה של הקורס.</p>
+        <p class="card-subtitle">מעקב ביצועים, ציון חזוי משוקלל וניתוח נקודות תורפה לפי 5 תחומי המבחן הממשלתי.</p>
 
         <!-- Insights Banner -->
         <div class="insight-banner" id="statsInsightBanner">
@@ -468,6 +481,11 @@
 
         <!-- Global Metrics Grid -->
         <div class="stats-summary-grid">
+          <div class="stat-metric-card stat-metric-card-highlight">
+            <div class="stat-metric-val" id="statPredictedScore">—</div>
+            <div class="stat-metric-label">ציון צפוי במבחן (משוקלל)</div>
+            <div class="stat-metric-sub" id="statPredictedCoverage">ענה על שאלות לחישוב</div>
+          </div>
           <div class="stat-metric-card">
             <div class="stat-metric-val" id="statAccuracyVal">0%</div>
             <div class="stat-metric-label">אחוז הצלחה מצטבר</div>
@@ -486,10 +504,17 @@
           </div>
         </div>
 
-        <h3 class="section-subhead">שליטה לפי נושאי לימוד (קטגוריות):</h3>
-        <div id="categoryStatsBars">
-          <!-- Dynamically populated category progress bars -->
+        <h3 class="section-subhead">שליטה לפי 5 תחומי המבחן הממשלתי (בסדר הלמידה המומלץ):</h3>
+        <div id="domainStatsBars" class="domain-stats-list">
+          <!-- Dynamically populated official domain progress bars -->
         </div>
+
+        <details class="legacy-categories-accordion">
+          <summary class="legacy-categories-summary">📚 פילוח משני לפי 6 קטגוריות נושאיות</summary>
+          <div id="categoryStatsBars">
+            <!-- Dynamically populated category progress bars -->
+          </div>
+        </details>
 
         <div id="statsCloudSyncInfo" class="stats-cloud-sync-info">
           <span class="u-text-muted">💾 הנתונים נשמרים מקומית בדפדפן. לחץ למעלה על 'סנכרון ענן' כדי לסנכרן בין מכשירים.</span>
@@ -499,7 +524,7 @@
             🗑️ איפוס כל נתוני הסטטיסטיקה
           </button>
           <button type="button" class="btn btn-primary" data-action="practice-weakest-category">
-            🎯 תרגל עכשיו את הנושא החלש ביותר
+            🎯 תרגל את התחום בעל ההשפעה הגבוהה ביותר
           </button>
         </div>
       </div>

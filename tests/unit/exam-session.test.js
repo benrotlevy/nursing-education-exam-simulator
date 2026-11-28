@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { EXAM_DOMAINS } from '../../app/js/config.js';
 import {
+  allocateBlueprintCounts,
   createExamSession,
   ensureExamQuestionShuffle,
   selectExamAnswer,
@@ -115,5 +117,80 @@ describe('app/js/domain/exam-session.js — Exam Lifecycle & Grading (EXAM-01..E
     const retry = createRetryWrongExamSession(graded.exam);
     assert.equal(retry.ok, true);
     assert.equal(retry.exam.questions.length, 3);
+  });
+
+  it('allocates proportional 40/22/20/9/9 blueprint counts and samples exact official exam distribution [BLUEPRINT-01]', () => {
+    assert.deepEqual(
+      allocateBlueprintCounts(100, EXAM_DOMAINS).map((d) => d.targetCount),
+      [40, 22, 20, 9, 9]
+    );
+    assert.deepEqual(
+      allocateBlueprintCounts(50, EXAM_DOMAINS).map((d) => d.targetCount),
+      [20, 11, 10, 5, 4]
+    );
+    assert.deepEqual(
+      allocateBlueprintCounts(25, EXAM_DOMAINS).map((d) => d.targetCount),
+      [10, 6, 5, 2, 2]
+    );
+    assert.deepEqual(
+      allocateBlueprintCounts(10, EXAM_DOMAINS).map((d) => d.targetCount),
+      [4, 2, 2, 1, 1]
+    );
+
+    const blueprintRes = createExamSession({
+      allQuestions,
+      countChoice: 'BLUEPRINT_100',
+    });
+    assert.equal(blueprintRes.ok, true);
+    assert.equal(blueprintRes.exam.isBlueprint, true);
+    assert.equal(blueprintRes.exam.questions.length, 100);
+    assert.equal(blueprintRes.exam.blueprintMeta.hasShortfall, false);
+
+    const domainCounts = {};
+    for (const q of blueprintRes.exam.questions) {
+      domainCounts[q.domain] = (domainCounts[q.domain] || 0) + 1;
+    }
+    assert.equal(domainCounts[EXAM_DOMAINS[0].name], 40);
+    assert.equal(domainCounts[EXAM_DOMAINS[1].name], 22);
+    assert.equal(domainCounts[EXAM_DOMAINS[2].name], 20);
+    assert.equal(domainCounts[EXAM_DOMAINS[3].name], 9);
+    assert.equal(domainCounts[EXAM_DOMAINS[4].name], 9);
+
+    // Filter by official domain and verify domainStats tracking on grade
+    const d2Res = createExamSession({
+      allQuestions,
+      category: 'domain:D2',
+      countChoice: '10',
+    });
+    assert.equal(d2Res.ok, true);
+    assert.ok(d2Res.exam.questions.every((q) => q.domain === EXAM_DOMAINS[1].name));
+
+    let activeExam = ensureExamQuestionShuffle(d2Res.exam, 0);
+    activeExam = selectExamAnswer(activeExam, activeExam.shuffledOptionsCache[0].correctIndex, 0);
+    const graded = gradeExamSession({
+      exam: activeExam,
+      userStats: {
+        totalAnswered: 0,
+        totalCorrect: 0,
+        examsCompleted: 0,
+        categoryStats: {},
+        domainStats: {},
+      },
+    });
+    assert.equal(graded.userStats.domainStats[EXAM_DOMAINS[1].name].total, 10);
+    assert.equal(graded.userStats.domainStats[EXAM_DOMAINS[1].name].correct, 1);
+    assert.equal(graded.examDomainBreakdown.length, 1);
+    assert.equal(graded.examDomainBreakdown[0].domainId, 'D2');
+  });
+
+  it('redistributes shortfall cleanly in blueprint mode when a domain has fewer questions than its target [BLUEPRINT-02]', () => {
+    const partialPool = allQuestions.filter((q) => q.domain !== EXAM_DOMAINS[4].name).slice(0, 120);
+    const res = createExamSession({
+      allQuestions: partialPool,
+      countChoice: 'BLUEPRINT_100',
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.exam.questions.length, 100);
+    assert.equal(res.exam.blueprintMeta.hasShortfall, true);
   });
 });

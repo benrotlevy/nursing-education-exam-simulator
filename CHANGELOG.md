@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.5.0] - 2026-11-28
+
+### Added
+
+- **Official 5-Domain / 19-Cluster Taxonomy & Real Exam Blueprint Simulation (`40 / 22 / 20 / 9 / 9`)**:
+  - Added canonical `EXAM_DOMAINS` (5 Ministry of Health domains with official weights `40% / 22% / 20% / 9% / 9%` and 19 color-prioritized learning clusters) in [`app/js/config.js`](app/js/config.js), and tagged all 467 active questions with `domain` & `cluster` while keeping legacy `category` compatibility intact.
+  - Added proportional exam blueprint sampling (`allocateBlueprintCounts`, `sampleBlueprintQuestions`) and per-domain exam breakdown (`computeExamDomainBreakdown`) in [`app/js/domain/exam-session.js`](app/js/domain/exam-session.js), plus a prominent `סימולציית מבחן ממשלתי (100 שאלות • 40/22/20/9/9)` mode and official domain filter in Exam Setup and Study Mode.
+  - Added `domainStats` tracking across exams, study mode, `v2` persistence, and Cloud Sync (`sync-merge.js`, `firestore.rules` optional `userStats.domainStats`).
+  - Upgraded the Statistics Dashboard (`stats.js`, `stats-view.js`, `stats-controller.js`) with weighted **Predicted Exam Score**, primary 5-domain progress bars in official study order `1–5`, per-domain quick practice buttons, and points-lost weighted weakest-domain recommendations (`findPriorityWeakestDomain`).
+  - Bumped [`app/sw.js`](app/sw.js) cache to `nursing-exam-sim-v2.5.0`.
+
+---
+
 ## [2.4.5] - 2026-11-28
 
 ### Changed

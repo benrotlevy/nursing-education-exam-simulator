@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CATEGORIES } from '../app/js/config.js';
+import { CATEGORIES, EXAM_DOMAINS } from '../app/js/config.js';
 import {
   decryptCatalogPayload,
   encryptCatalogPayload,
@@ -27,7 +27,8 @@ const SECRETS_DIR = path.join(ROOT_DIR, '.secrets');
 const KEY_FILE_PATH = path.join(SECRETS_DIR, 'catalog-key.json');
 
 /**
- * Picks 10 representative sample questions balanced across all nursing categories.
+ * Picks 10 representative sample questions balanced across all 5 official exam domains
+ * (roughly mirroring 40/22/20/9/9 -> 4/2/2/1/1) while maximizing category and source diversity.
  * @param {Array<Object>} questions
  * @returns {Array<Object>}
  */
@@ -35,51 +36,80 @@ export function selectDemoQuestions(questions = []) {
   if (!Array.isArray(questions) || questions.length === 0) return [];
   const selected = [];
   const seenIds = new Set();
+  const usedCategories = new Set();
+  const usedSources = new Set();
 
   const modernOnly = questions.filter((q) => q && !q.legacyRescue);
   const candidatePool = modernOnly.length >= 10 ? modernOnly : questions;
 
-  // First pass: pick up to 1 strong question from each official category
-  for (const cat of CATEGORIES) {
-    const candidate = candidatePool.find(
+  // Target demo blueprint counts summing to 10: D1=4, D2=2, D3=2, D4=1, D5=1
+  const demoDomainTargets = [
+    [EXAM_DOMAINS[0]?.name, 4],
+    [EXAM_DOMAINS[1]?.name, 2],
+    [EXAM_DOMAINS[2]?.name, 2],
+    [EXAM_DOMAINS[3]?.name, 1],
+    [EXAM_DOMAINS[4]?.name, 1],
+  ];
+
+  const isStrongCandidate = (q) =>
+    q &&
+    !seenIds.has(q.id) &&
+    Array.isArray(q.options) &&
+    q.options.length === 4 &&
+    typeof q.detailedExplanation === 'string' &&
+    q.detailedExplanation.includes('הרציונל');
+
+  const pickForDomain = (domainName) =>
+    candidatePool.find(
       (q) =>
-        q &&
-        !seenIds.has(q.id) &&
-        q.category === cat &&
-        Array.isArray(q.options) &&
-        q.options.length === 4 &&
-        typeof q.detailedExplanation === 'string' &&
-        q.detailedExplanation.includes('הרציונל')
-    );
+        isStrongCandidate(q) &&
+        q.domain === domainName &&
+        !usedCategories.has(q.category) &&
+        !usedSources.has(q.source)
+    ) ||
+    candidatePool.find(
+      (q) => isStrongCandidate(q) && q.domain === domainName && !usedSources.has(q.source)
+    ) ||
+    candidatePool.find((q) => isStrongCandidate(q) && q.domain === domainName);
+
+  // First pass: guarantee at least 1 strong question from each of the 5 official domains
+  for (const [domainName] of demoDomainTargets) {
+    if (!domainName) continue;
+    const candidate = pickForDomain(domainName);
     if (candidate) {
       selected.push(candidate);
       seenIds.add(candidate.id);
-    }
-  }
-
-  // Second pass: add another question per category from varied sources until reaching 10
-  const usedSources = new Set(selected.map((q) => q.source));
-  for (const cat of CATEGORIES) {
-    if (selected.length >= 10) break;
-    const candidate =
-      candidatePool.find(
-        (q) =>
-          q &&
-          !seenIds.has(q.id) &&
-          q.category === cat &&
-          !usedSources.has(q.source) &&
-          Array.isArray(q.options) &&
-          q.options.length === 4
-      ) || candidatePool.find((q) => q && !seenIds.has(q.id) && q.category === cat);
-
-    if (candidate) {
-      selected.push(candidate);
-      seenIds.add(candidate.id);
+      usedCategories.add(candidate.category);
       usedSources.add(candidate.source);
     }
   }
 
-  // Fallback fill if fewer than 10 categories matched
+  // Second pass: fill remaining blueprint slots per domain (D1: +3, D2: +1, D3: +1)
+  for (const [domainName, targetCount] of demoDomainTargets) {
+    if (!domainName) continue;
+    while (selected.length < 10) {
+      const currentForDomain = selected.filter((q) => q.domain === domainName).length;
+      if (currentForDomain >= targetCount) break;
+      const candidate = pickForDomain(domainName);
+      if (!candidate) break;
+      selected.push(candidate);
+      seenIds.add(candidate.id);
+      usedCategories.add(candidate.category);
+      usedSources.add(candidate.source);
+    }
+  }
+
+  // Fallback fill by category if input questions lack domain tags (e.g., synthetic fixtures)
+  for (const cat of CATEGORIES) {
+    if (selected.length >= 10) break;
+    const candidate = candidatePool.find((q) => isStrongCandidate(q) && q.category === cat);
+    if (candidate) {
+      selected.push(candidate);
+      seenIds.add(candidate.id);
+    }
+  }
+
+  // Final fallback fill up to 10
   for (const q of questions) {
     if (selected.length >= 10) break;
     if (q && !seenIds.has(q.id)) {

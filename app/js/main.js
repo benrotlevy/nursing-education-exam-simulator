@@ -4,7 +4,7 @@
  * Event Delegation, Invite-Only Access Control, Demo Mode, and Feature Controllers.
  */
 
-import { ACCESS_STATUSES, CATEGORIES, TOTAL_CATALOG_QUESTIONS } from './config.js';
+import { ACCESS_STATUSES, CATEGORIES, EXAM_DOMAINS, TOTAL_CATALOG_QUESTIONS } from './config.js';
 import { createStore, createInitialState } from './core/store.js';
 import { createStorageAdapter } from './core/storage.js';
 import { createRouter } from './core/router.js';
@@ -242,6 +242,7 @@ export function mountApplication({
     router,
     toast,
     confirmAction,
+    getIsDemoMode: () => !hasFullCatalog && !preloadedQuestions,
     onPracticeWeakestCategory: (categoryName) => {
       studyController.practiceCategory(categoryName);
     },
@@ -603,7 +604,8 @@ export function mountApplication({
     radios.forEach((radio) => {
       if (radio.value === '10') radio10 = radio;
       const numericVal = Number(radio.value);
-      const isOverTen = Number.isFinite(numericVal) && numericVal > 10;
+      const isOverTen =
+        (Number.isFinite(numericVal) && numericVal > 10) || radio.value === 'BLUEPRINT_100';
       const label = radio.closest?.('.pill-option');
       if (isOverTen) {
         radio.disabled = isDemoMode;
@@ -622,6 +624,13 @@ export function mountApplication({
     if (isDemoMode && !hasEnabledChecked && radio10) {
       radio10.checked = true;
     }
+
+    examController.syncBlueprintNoticeUI();
+
+    document.querySelectorAll?.('#domainStatsBars .btn-practice-domain')?.forEach((btn) => {
+      btn.disabled = isDemoMode;
+      btn.title = isDemoMode ? selectorLockTitle : '';
+    });
 
     const savedSelect = document.getElementById('savedExamSourceSelect');
     const savedAddBtn = document.querySelector?.(
@@ -692,10 +701,12 @@ export function mountApplication({
       document,
       sources,
       categories: CATEGORIES,
+      domains: EXAM_DOMAINS,
     });
     populateStudyCategorySelector({
       document,
       categories: CATEGORIES,
+      domains: EXAM_DOMAINS,
     });
 
     updateMistakesUI();
@@ -819,6 +830,9 @@ export function mountApplication({
     'next-study-question': () => studyController.nextStudyQuestion(),
     'copy-study-ai': () => studyController.copyCurrentStudyQuestionForAI(),
     'confirm-reset-stats': () => statsController.confirmResetStats(),
+    'practice-domain': (_event, el) => {
+      statsController.practiceDomain(el.getAttribute('data-domain-id'));
+    },
     'practice-weakest-category': () => statsController.practiceWeakestCategory(),
     'google-sign-in': () => {
       authController.signIn();
@@ -848,6 +862,10 @@ export function mountApplication({
 
   delegate(document, 'change', '[data-change-action="study-category-filter"]', () => {
     studyController.onStudyFilterChange();
+  });
+
+  delegate(document, 'change', 'input[name="examCount"]', () => {
+    examController.syncBlueprintNoticeUI();
   });
 
   // Expose programmatic API on window for tests and Cloud Sync integration

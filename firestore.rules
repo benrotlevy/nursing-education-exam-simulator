@@ -15,11 +15,12 @@ rules_version = '2';
 //   - displayName: string (optional, max 200 chars) - User's Google Sign-In display name (PII)
 //   - mistakes: list (required, max 2000 items) - List of question IDs currently in the mistakes bank
 //   - mistakeTimestamps: map (optional, max 2000 keys) - Per-question monotonic timestamps and tombstones for SYNC-02 conflict resolution
-//   - userStats: map (required, allowed keys: ['totalAnswered', 'totalCorrect', 'examsCompleted', 'categoryStats', 'lastResetAt']) - Cumulative performance metrics
+//   - userStats: map (required, allowed keys: ['totalAnswered', 'totalCorrect', 'examsCompleted', 'categoryStats', 'domainStats', 'lastResetAt']) - Cumulative performance metrics
 //       - totalAnswered: number (required, >= 0)
 //       - totalCorrect: number (required, >= 0)
 //       - examsCompleted: number (required, >= 0)
 //       - categoryStats: map (required, max 50 keys)
+//       - domainStats: map (optional, max 20 keys)
 //       - lastResetAt: number (optional, >= 0)
 //   - savedExams: list (required, max 3 items) - Reserved exam slots in the Quarantine Zone (SAVED-01..SAVED-05)
 //   - releasedSavedExams: map (optional, max 200 keys) - Cross-device saved exam release tombstones
@@ -179,6 +180,7 @@ service cloud.firestore {
           'totalCorrect',
           'examsCompleted',
           'categoryStats',
+          'domainStats',
           'lastResetAt'
         ]) &&
         stats.keys().hasAll([
@@ -198,6 +200,9 @@ service cloud.firestore {
         stats.examsCompleted <= 1000000 &&
         stats.categoryStats is map &&
         stats.categoryStats.size() <= 50 &&
+        (!('domainStats' in stats) ||
+          (stats.domainStats is map &&
+           stats.domainStats.size() <= 20)) &&
         (!('lastResetAt' in stats) ||
           ((stats.lastResetAt is int || stats.lastResetAt is float) &&
            stats.lastResetAt >= 0));

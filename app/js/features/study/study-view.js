@@ -3,7 +3,8 @@
  * Pure DOM rendering for Study Mode deck, immediate feedback options, and pedagogical explanation box.
  */
 
-import { OPTION_LETTERS } from '../../config.js';
+import { DOMAIN_FILTER_PREFIX, EXAM_DOMAINS, OPTION_LETTERS } from '../../config.js';
+import { getDomainMeta } from '../../domain/question-pool.js';
 import { getShuffledQuestionOptions } from '../../domain/shuffle.js';
 import { escapeHTML } from '../../ui/dom.js';
 import { renderExplanationHTML } from '../../ui/explanation-card.js';
@@ -11,15 +12,34 @@ import { renderExplanationHTML } from '../../ui/explanation-card.js';
 export function populateStudyCategorySelector({
   document = globalThis.document,
   categories = [],
+  domains = EXAM_DOMAINS,
 } = {}) {
   const studyCatSelect = document?.getElementById('studyCategoryFilter');
   if (studyCatSelect) {
-    studyCatSelect.innerHTML = '<option value="ALL">כל הנושאים</option>';
-    for (const cat of categories) {
-      const opt = document.createElement('option');
-      opt.value = cat;
-      opt.textContent = cat;
-      studyCatSelect.appendChild(opt);
+    studyCatSelect.innerHTML = '<option value="ALL">כל התחומים והנושאים</option>';
+
+    if (Array.isArray(domains) && domains.length > 0) {
+      const domainGroup = document.createElement('optgroup');
+      domainGroup.label = '🎯 5 תחומי המבחן הממשלתי';
+      for (const dom of domains) {
+        const opt = document.createElement('option');
+        opt.value = `${DOMAIN_FILTER_PREFIX}${dom.id}`;
+        opt.textContent = `${dom.order}. ${dom.shortName} (${dom.weight}%)`;
+        domainGroup.appendChild(opt);
+      }
+      studyCatSelect.appendChild(domainGroup);
+    }
+
+    if (Array.isArray(categories) && categories.length > 0) {
+      const catGroup = document.createElement('optgroup');
+      catGroup.label = '📚 קטגוריות נושאיות';
+      for (const cat of categories) {
+        const opt = document.createElement('option');
+        opt.value = cat;
+        opt.textContent = cat;
+        catGroup.appendChild(opt);
+      }
+      studyCatSelect.appendChild(catGroup);
     }
   }
 }
@@ -71,6 +91,17 @@ export function renderStudyQuestionView({ document = globalThis.document, study 
 
   const curIdxEl = document?.getElementById('studyCurrentIndex');
   if (curIdxEl) curIdxEl.textContent = String(study.currentIndex + 1);
+
+  const domainEl = document?.getElementById('studyQDomain');
+  if (domainEl) {
+    const domMeta = getDomainMeta(q.domain);
+    if (domMeta) {
+      domainEl.textContent = `${domMeta.shortName} (${domMeta.weight}%)`;
+      domainEl.style.display = 'inline-flex';
+    } else {
+      domainEl.style.display = 'none';
+    }
+  }
 
   const catEl = document?.getElementById('studyQCategory');
   if (catEl) catEl.textContent = q.category || 'כללי';

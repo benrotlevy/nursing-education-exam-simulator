@@ -9,19 +9,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CATEGORIES, EXAM_DOMAINS } from '../app/js/config.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '..');
 
-export const VALID_CATEGORIES = [
-  'תיאוריות למידה ולמידת מבוגרים',
-  'מיומנויות פסיכומוטוריות וסימולציה',
-  'משוב, הערכה ורפלקציה',
-  'תפקיד המדריך ויחסי מדריך-סטודנט',
-  'הסטודנט המתקשה ותוכניות התערבות',
-  'אתיקה, חוק ובטיחות המטופל',
-];
+export const VALID_CATEGORIES = [...CATEGORIES];
+export const VALID_DOMAINS = EXAM_DOMAINS.map((d) => d.name);
+export const VALID_CLUSTERS_BY_DOMAIN = Object.fromEntries(
+  EXAM_DOMAINS.map((d) => [d.name, new Set(d.clusters.map((c) => c.name))])
+);
 
 export function stripLiteratureLine(detailedText) {
   if (!detailedText) return '';
@@ -63,6 +61,13 @@ export function compileQuestionsDataset(sourceQuestions) {
     if (!validCategorySet.has(raw.category)) {
       throw new Error(`Invalid category on ${raw.id}: ${raw.category}`);
     }
+    const validClusters = VALID_CLUSTERS_BY_DOMAIN[raw.domain];
+    if (!validClusters) {
+      throw new Error(`Invalid domain on ${raw.id}: ${raw.domain}`);
+    }
+    if (!validClusters.has(raw.cluster)) {
+      throw new Error(`Invalid cluster on ${raw.id} for domain ${raw.domain}: ${raw.cluster}`);
+    }
     if (!Array.isArray(raw.options) || raw.options.length < 3 || raw.options.length > 4) {
       throw new Error(`Invalid options count on ${raw.id}`);
     }
@@ -84,6 +89,8 @@ export function compileQuestionsDataset(sourceQuestions) {
       id: raw.id,
       source: String(raw.source || '').trim(),
       category: raw.category,
+      domain: raw.domain,
+      cluster: raw.cluster,
       question: String(raw.question || '').trim(),
       options: raw.options.map((opt) => String(opt).trim()),
       correctIndex: raw.correctIndex,

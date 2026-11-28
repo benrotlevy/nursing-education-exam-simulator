@@ -115,6 +115,12 @@
   gap: 4px;
 }
 
+.badge-domain {
+  background: #ede9fe;
+  color: #5b21b6;
+  border: 1px solid #ddd6fe;
+}
+
 .badge-category {
   background: #e0f2fe;
   color: #0369a1;

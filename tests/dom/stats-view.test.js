@@ -42,4 +42,42 @@ describe('app/js/features/stats/stats-view.js — Statistics Dashboard DOM Rende
     assert.equal(vm.accuracyPct, 75);
     assert.ok(document.getElementById('statsInsightDesc').textContent.includes('40%'));
   });
+
+  it('renders 5 official weighted domain bars and weighted predicted exam score [DOMAIN-STATS-DOM]', () => {
+    const window = new Window();
+    const document = window.document;
+    document.body.innerHTML = `
+      <div id="statPredictedScore"></div>
+      <div id="statPredictedCoverage"></div>
+      <div id="statAccuracyVal"></div>
+      <div id="statTotalAnswered"></div>
+      <div id="statMistakesActive"></div>
+      <div id="statExamsCompleted"></div>
+      <div id="domainStatsBars"></div>
+      <div id="categoryStatsBars"></div>
+      <h4 id="statsInsightTitle"></h4>
+      <p id="statsInsightDesc"></p>
+    `;
+
+    renderStatsView({
+      document,
+      userStats: {
+        totalAnswered: 12,
+        totalCorrect: 10,
+        examsCompleted: 1,
+        categoryStats: {},
+        domainStats: {
+          'מודלים, גישות ושיטות הוראה והדרכה': { correct: 8, total: 10 },
+          'משוב והערכה': { correct: 2, total: 2 },
+        },
+      },
+      allQuestions: [],
+    });
+
+    assert.equal(document.getElementById('statPredictedScore').textContent, '84%');
+    assert.match(document.getElementById('statPredictedCoverage').textContent, /2 מתוך 5 תחומים/);
+    const domainRows = document.querySelectorAll('#domainStatsBars .domain-bar-item');
+    assert.equal(domainRows.length, 5);
+    assert.ok(domainRows[0].textContent.includes('40%'));
+  });
 });

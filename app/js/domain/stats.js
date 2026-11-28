@@ -1,10 +1,137 @@
 /**
  * Statistics & Readiness Analytics Domain (`app/js/domain/stats.js`)
- * Pure calculations for overall accuracy, per-category mastery, weakest category
- * detection, readiness insights, and stats reset (STATS-01..STATS-04).
+ * Pure calculations for overall accuracy, official weighted domain readiness,
+ * predicted exam score, weakest-domain prioritization, legacy category mastery,
+ * and stats reset (STATS-01..STATS-04).
  */
 
-import { CATEGORIES } from '../config.js';
+import { CATEGORIES, EXAM_DOMAINS } from '../config.js';
+
+function getProgressBarColor(total, pct) {
+  if (total <= 0) return 'var(--primary)';
+  if (pct >= 80) return 'var(--success)';
+  if (pct >= 65) return 'var(--warning)';
+  return 'var(--danger)';
+}
+
+/**
+ * Computes readiness analytics across the 5 official Ministry of Health exam domains
+ * weighted by official exam point proportions (`40 / 22 / 20 / 9 / 9`).
+ */
+export function computeDomainReadiness({
+  allQuestions = [],
+  domains = EXAM_DOMAINS,
+  userStats = {},
+} = {}) {
+  let coveredWeight = 0;
+  let weightedEarned = 0;
+  let testedDomainsCount = 0;
+  let priorityWeakestDomain = null;
+  let highestExpectedLoss = -1;
+
+  const domainBreakdown = domains.map((dom) => {
+    const domData = userStats?.domainStats?.[dom.name] || { correct: 0, total: 0 };
+    const correct = Number(domData.correct) || 0;
+    const total = Number(domData.total) || 0;
+    const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
+    const accuracyRatio = total > 0 ? correct / total : 0;
+    const weight = Number(dom.weight) || 0;
+    const totalInDb = allQuestions.filter((q) => q.domain === dom.name).length;
+
+    const expectedPointsEarned = total > 0 ? Math.round(weight * accuracyRatio * 10) / 10 : 0;
+    const rawLoss = total > 0 ? weight * (1 - accuracyRatio) : 0;
+    const expectedPointsLost = Math.round(rawLoss * 10) / 10;
+
+    if (total > 0) {
+      testedDomainsCount += 1;
+      coveredWeight += weight;
+      weightedEarned += weight * accuracyRatio;
+    }
+
+    if (total >= 3 && (pct < 75 || expectedPointsLost >= 3)) {
+      if (
+        rawLoss > highestExpectedLoss ||
+        (Math.abs(rawLoss - highestExpectedLoss) < 1e-9 &&
+          weight > (priorityWeakestDomain?.weight || 0))
+      ) {
+        highestExpectedLoss = rawLoss;
+        priorityWeakestDomain = {
+          id: dom.id,
+          order: dom.order,
+          name: dom.name,
+          shortName: dom.shortName,
+          weight,
+          pct,
+          correct,
+          total,
+          expectedPointsLost,
+        };
+      }
+    }
+
+    return {
+      id: dom.id,
+      order: dom.order,
+      name: dom.name,
+      shortName: dom.shortName,
+      weight,
+      correct,
+      total,
+      pct,
+      totalInDb,
+      expectedPointsEarned,
+      expectedPointsLost,
+      barColor: getProgressBarColor(total, pct),
+    };
+  });
+
+  const predictedExamScore =
+    coveredWeight > 0 ? Math.round((weightedEarned / coveredWeight) * 100) : null;
+
+  return {
+    domainBreakdown,
+    predictedExamScore,
+    coveredWeight,
+    testedDomainsCount,
+    totalDomainsCount: domains.length,
+    priorityWeakestDomain,
+  };
+}
+
+/**
+ * Finds the tested official domain with the highest expected exam points lost
+ * (`weight * (1 - accuracy)`), returning `null` if no domain has been tested yet.
+ */
+export function findPriorityWeakestDomain(domains = EXAM_DOMAINS, userStats = {}) {
+  let best = null;
+  let bestLoss = -1;
+
+  for (const dom of domains) {
+    const domData = userStats?.domainStats?.[dom.name];
+    if (!domData || !(domData.total > 0)) continue;
+    const correct = Number(domData.correct) || 0;
+    const total = Number(domData.total) || 0;
+    const weight = Number(dom.weight) || 0;
+    const accuracyRatio = correct / total;
+    const loss = weight * (1 - accuracyRatio);
+
+    if (
+      loss > bestLoss ||
+      (Math.abs(loss - bestLoss) < 1e-9 &&
+        (weight > (best?.weight || 0) ||
+          (weight === (best?.weight || 0) && dom.order < (best?.order || 999))))
+    ) {
+      bestLoss = loss;
+      best = {
+        ...dom,
+        pct: Math.round(accuracyRatio * 100),
+        expectedPointsLost: Math.round(loss * 10) / 10,
+      };
+    }
+  }
+
+  return best;
+}
 
 /**
  * Computes overall summary metrics and readiness insight message (`STATS-01`, `STATS-02`).
@@ -12,6 +139,7 @@ import { CATEGORIES } from '../config.js';
 export function computeDashboardStats({
   allQuestions = [],
   categories = CATEGORIES,
+  domains = EXAM_DOMAINS,
   userStats = {},
   mistakes = new Set(),
 } = {}) {
@@ -37,21 +165,20 @@ export function computeDashboardStats({
       weakestCategoryForBanner = catName;
     }
 
-    let barColor = 'var(--primary)';
-    if (total > 0) {
-      if (pct >= 80) barColor = 'var(--success)';
-      else if (pct >= 65) barColor = 'var(--warning)';
-      else barColor = 'var(--danger)';
-    }
-
     return {
       category: catName,
       correct,
       total,
       pct,
       totalInDb,
-      barColor,
+      barColor: getProgressBarColor(total, pct),
     };
+  });
+
+  const domainReadiness = computeDomainReadiness({
+    allQuestions,
+    domains,
+    userStats,
   });
 
   let insightTitle;
@@ -60,6 +187,10 @@ export function computeDashboardStats({
   if (totalAnswered < 10) {
     insightTitle = 'התחלת תרגול טרייה:';
     insightDesc = 'פתור לפחות 15-20 שאלות כדי שהמערכת תזהה את תחומי החוזק והחולשה במדויק.';
+  } else if (domainReadiness.priorityWeakestDomain) {
+    const wd = domainReadiness.priorityWeakestDomain;
+    insightTitle = '🚨 התחום בעל ההשפעה הגבוהה ביותר לשיפור הציון:';
+    insightDesc = `בתחום "${wd.shortName}" (משקל ${wd.weight}% במבחן) הצלחת ב-${wd.pct}% (${wd.expectedPointsLost} נק׳ מבחן בסיכון). תרגול תחום זה כעת יניב את השיפור הגדול ביותר.`;
   } else if (weakestCategoryForBanner && minPctForBanner < 75) {
     insightTitle = '🚨 המלצה ממוקדת לחיזוק:';
     insightDesc = `זוהה אחוז הצלחה נמוך יחסית (${minPctForBanner}%) בנושא: "${weakestCategoryForBanner}". מומלץ לתרגל נושא זה במצב למידה.`;
@@ -78,6 +209,7 @@ export function computeDashboardStats({
     examsCompleted,
     mistakesCount,
     categoryBreakdown,
+    ...domainReadiness,
     insightTitle,
     insightDesc,
   };
@@ -117,6 +249,7 @@ export function createResetStatsPayload(now = Date.now()) {
       examsCompleted: 0,
       lastResetAt: now,
       categoryStats: {},
+      domainStats: {},
     },
   };
 }

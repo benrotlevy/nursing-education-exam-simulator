@@ -190,6 +190,7 @@ export function mergeCloudAndLocalProgress(local = {}, remote = {}) {
       examsCompleted: Number(localStats.examsCompleted) || 0,
       lastResetAt: localResetAt,
       categoryStats: { ...(localStats.categoryStats || {}) },
+      domainStats: { ...(localStats.domainStats || {}) },
     };
   } else if (remoteResetAt > localResetAt) {
     mergedStats = {
@@ -198,6 +199,7 @@ export function mergeCloudAndLocalProgress(local = {}, remote = {}) {
       examsCompleted: Number(remoteStats.examsCompleted) || 0,
       lastResetAt: remoteResetAt,
       categoryStats: { ...(remoteStats.categoryStats || {}) },
+      domainStats: { ...(remoteStats.domainStats || {}) },
     };
   } else {
     const mergedCategoryStats = {};
@@ -211,6 +213,20 @@ export function mergeCloudAndLocalProgress(local = {}, remote = {}) {
       mergedCategoryStats[cat] = {
         total: Math.max(Number(lCat.total) || 0, Number(rCat.total) || 0),
         correct: Math.max(Number(lCat.correct) || 0, Number(rCat.correct) || 0),
+      };
+    }
+
+    const mergedDomainStats = {};
+    const allDomains = new Set([
+      ...Object.keys(localStats.domainStats || {}),
+      ...Object.keys(remoteStats.domainStats || {}),
+    ]);
+    for (const dom of allDomains) {
+      const lDom = localStats.domainStats?.[dom] || { correct: 0, total: 0 };
+      const rDom = remoteStats.domainStats?.[dom] || { correct: 0, total: 0 };
+      mergedDomainStats[dom] = {
+        total: Math.max(Number(lDom.total) || 0, Number(rDom.total) || 0),
+        correct: Math.max(Number(lDom.correct) || 0, Number(rDom.correct) || 0),
       };
     }
 
@@ -229,6 +245,7 @@ export function mergeCloudAndLocalProgress(local = {}, remote = {}) {
       ),
       lastResetAt: effectiveResetAt,
       categoryStats: mergedCategoryStats,
+      domainStats: mergedDomainStats,
     };
   }
 

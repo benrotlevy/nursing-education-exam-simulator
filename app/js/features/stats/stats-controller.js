@@ -3,7 +3,12 @@
  * Orchestrates rendering the stats dashboard, practicing the weakest category, and resetting progress.
  */
 
-import { findWeakestCategory, createResetStatsPayload } from '../../domain/stats.js';
+import { DOMAIN_FILTER_PREFIX, EXAM_DOMAINS } from '../../config.js';
+import {
+  findPriorityWeakestDomain,
+  findWeakestCategory,
+  createResetStatsPayload,
+} from '../../domain/stats.js';
 import { renderStatsView } from './stats-view.js';
 
 export function createStatsController({
@@ -13,6 +18,7 @@ export function createStatsController({
   router,
   toast,
   confirmAction,
+  getIsDemoMode = () => false,
   onPracticeWeakestCategory,
   onStatsReset,
 } = {}) {
@@ -24,15 +30,38 @@ export function createStatsController({
       mistakes: state.mistakes,
       allQuestions: state.allQuestions,
       categories: state.categories,
+      domains: EXAM_DOMAINS,
+      isDemoMode: Boolean(getIsDemoMode()),
     });
   }
 
+  function practiceDomain(domainId) {
+    if (getIsDemoMode()) {
+      toast?.showToast('סינון לפי תחום זמין למשתמשים מורשים במאגר המלא בלבד.');
+      return false;
+    }
+    const dom = EXAM_DOMAINS.find((d) => d.id === domainId || d.name === domainId);
+    const filterVal = dom ? `${DOMAIN_FILTER_PREFIX}${dom.id}` : `${DOMAIN_FILTER_PREFIX}D1`;
+    if (typeof onPracticeWeakestCategory === 'function') {
+      onPracticeWeakestCategory(filterVal);
+    }
+    router.switchTab('study');
+    return true;
+  }
+
   function practiceWeakestCategory() {
+    if (getIsDemoMode()) {
+      router.switchTab('study');
+      return;
+    }
     const state = store.getState();
-    const weakestCat = findWeakestCategory(state.categories, state.userStats);
+    const weakestDomain = findPriorityWeakestDomain(EXAM_DOMAINS, state.userStats);
+    const targetFilter = weakestDomain
+      ? `${DOMAIN_FILTER_PREFIX}${weakestDomain.id}`
+      : findWeakestCategory(state.categories, state.userStats);
 
     if (typeof onPracticeWeakestCategory === 'function') {
-      onPracticeWeakestCategory(weakestCat);
+      onPracticeWeakestCategory(targetFilter);
     }
     router.switchTab('study');
   }
@@ -90,6 +119,7 @@ export function createStatsController({
 
   return {
     renderStats,
+    practiceDomain,
     practiceWeakestCategory,
     confirmResetStats,
   };

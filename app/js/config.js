@@ -13,6 +13,172 @@ export const CATEGORIES = Object.freeze([
   'אתיקה, חוק ובטיחות המטופל',
 ]);
 
+export const DOMAIN_FILTER_PREFIX = 'domain:';
+
+export const EXAM_DOMAINS = Object.freeze([
+  Object.freeze({
+    id: 'D1',
+    order: 1,
+    weight: 40,
+    name: 'מודלים, גישות ושיטות הוראה והדרכה',
+    shortName: 'מודלים ושיטות הדרכה',
+    clusters: Object.freeze([
+      Object.freeze({
+        id: 'D1_C1',
+        color: 'yellow',
+        emoji: '🟨',
+        name: 'תיאוריות וגישות ללמידה',
+      }),
+      Object.freeze({
+        id: 'D1_C2',
+        color: 'green',
+        emoji: '🟩',
+        name: 'שיטות הוראה ולמידה',
+      }),
+      Object.freeze({
+        id: 'D1_C3',
+        color: 'pink',
+        emoji: '🩷',
+        name: 'כשירויות ומיומנויות',
+      }),
+      Object.freeze({
+        id: 'D1_C4',
+        color: 'blue',
+        emoji: '🟦',
+        name: 'למידה וחיבור תיאוריה–פרקטיקה',
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'D2',
+    order: 2,
+    weight: 22,
+    name: 'מנהיגות חינוכית',
+    shortName: 'מנהיגות חינוכית',
+    clusters: Object.freeze([
+      Object.freeze({
+        id: 'D2_C1',
+        color: 'yellow',
+        emoji: '🟨',
+        name: 'מנהיגות והובלה',
+      }),
+      Object.freeze({
+        id: 'D2_C2',
+        color: 'green',
+        emoji: '🟩',
+        name: 'תקשורת ויחסים בין־אישיים',
+      }),
+      Object.freeze({
+        id: 'D2_C3',
+        color: 'pink',
+        emoji: '🩷',
+        name: 'יכולות המדריך בקשר עם הלומד',
+      }),
+      Object.freeze({
+        id: 'D2_C4',
+        color: 'blue',
+        emoji: '🟦',
+        name: 'ליווי והתפתחות מקצועית',
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'D3',
+    order: 3,
+    weight: 20,
+    name: 'תיווך ערכי ליבת המקצוע, עקרונות, חוקים ונהלים רלוונטיים',
+    shortName: 'ערכים, אתיקה וחוקים',
+    clusters: Object.freeze([
+      Object.freeze({
+        id: 'D3_C1',
+        color: 'yellow',
+        emoji: '🟨',
+        name: 'ערכים והתנהגות מקצועית',
+      }),
+      Object.freeze({
+        id: 'D3_C2',
+        color: 'green',
+        emoji: '🟩',
+        name: 'התנהגויות לא תקינות ולא בטיחותיות',
+      }),
+      Object.freeze({
+        id: 'D3_C3',
+        color: 'pink',
+        emoji: '🩷',
+        name: 'כשירויות להתמודדות עם סוגיות מקצועיות ואתיות',
+      }),
+      Object.freeze({
+        id: 'D3_C4',
+        color: 'blue',
+        emoji: '🟦',
+        name: 'חוקים וקוד אתי',
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'D4',
+    order: 4,
+    weight: 9,
+    name: 'ניהול, תכנון ותיאום ההתנסות בשדה הקליני',
+    shortName: 'ניהול ההתנסות הקלינית',
+    clusters: Object.freeze([
+      Object.freeze({
+        id: 'D4_C1',
+        color: 'yellow',
+        emoji: '🟨',
+        name: 'מסגרת ההדרכה',
+      }),
+      Object.freeze({
+        id: 'D4_C2',
+        color: 'green',
+        emoji: '🟩',
+        name: 'סטודנטים בסיכון',
+      }),
+      Object.freeze({
+        id: 'D4_C3',
+        color: 'pink',
+        emoji: '🩷',
+        name: 'כשירות',
+      }),
+      Object.freeze({
+        id: 'D4_C4',
+        color: 'blue',
+        emoji: '🟦',
+        name: 'המדריך ותפקידו',
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'D5',
+    order: 5,
+    weight: 9,
+    name: 'משוב והערכה',
+    shortName: 'משוב והערכה',
+    clusters: Object.freeze([
+      Object.freeze({
+        id: 'D5_C1',
+        color: 'yellow',
+        emoji: '🟨',
+        name: 'הערכה קלינית',
+      }),
+      Object.freeze({
+        id: 'D5_C2',
+        color: 'green',
+        emoji: '🟩',
+        name: 'כישלון, קושי ובטיחות',
+      }),
+      Object.freeze({
+        id: 'D5_C3',
+        color: 'pink',
+        emoji: '🩷',
+        name: 'ציונים',
+      }),
+    ]),
+  }),
+]);
+
+export const DOMAIN_NAMES = Object.freeze(EXAM_DOMAINS.map((d) => d.name));
+
 export const TABS = Object.freeze(['exam', 'study', 'saved-exams', 'stats']);
 
 export const STORAGE_KEYS = Object.freeze({

@@ -4,9 +4,179 @@
  * navigating, grading, and retrying wrong questions in Exam Mode (EXAM-01..EXAM-09).
  */
 
+import { EXAM_DOMAINS } from '../config.js';
 import { shuffleArray, getShuffledQuestionOptions } from './shuffle.js';
-import { filterQuestionsPool } from './question-pool.js';
+import { filterQuestionsPool, parseTopicFilterValue } from './question-pool.js';
 import { recordMistakeAddition, recordMistakeRemoval } from './sync-merge.js';
+
+/**
+ * Allocates exact question counts across the 5 official exam domains proportionally
+ * using largest-remainder rounding (e.g., 100 -> 40/22/20/9/9, 50 -> 20/11/10/5/4).
+ * @param {number} [totalCount=100]
+ * @param {Array<Object>} [domains=EXAM_DOMAINS]
+ */
+export function allocateBlueprintCounts(totalCount = 100, domains = EXAM_DOMAINS) {
+  const safeTotal = Math.max(0, Math.floor(Number(totalCount) || 0));
+  if (!Array.isArray(domains) || domains.length === 0) return [];
+
+  const totalWeight = domains.reduce((sum, d) => sum + (Number(d.weight) || 0), 0);
+  if (safeTotal === 0 || totalWeight <= 0) {
+    return domains.map((d) => ({
+      domainId: d.id,
+      name: d.name,
+      shortName: d.shortName,
+      weight: d.weight,
+      order: d.order,
+      targetCount: 0,
+    }));
+  }
+
+  const rows = domains.map((d, idx) => {
+    const exact = (safeTotal * (Number(d.weight) || 0)) / totalWeight;
+    const targetCount = Math.floor(exact);
+    return {
+      idx,
+      domainId: d.id,
+      name: d.name,
+      shortName: d.shortName,
+      weight: d.weight,
+      order: d.order,
+      targetCount,
+      remainder: exact - targetCount,
+    };
+  });
+
+  const allocated = rows.reduce((sum, r) => sum + r.targetCount, 0);
+  let remaining = safeTotal - allocated;
+
+  const byPriority = [...rows].sort((a, b) => {
+    if (Math.abs(b.remainder - a.remainder) > 1e-9) {
+      return b.remainder - a.remainder;
+    }
+    if (b.weight !== a.weight) return b.weight - a.weight;
+    return a.order - b.order;
+  });
+
+  for (const row of byPriority) {
+    if (remaining <= 0) break;
+    rows[row.idx].targetCount += 1;
+    remaining -= 1;
+  }
+
+  return rows.map(({ idx: _idx, remainder: _rem, ...rest }) => rest);
+}
+
+/**
+ * Samples questions according to the official Ministry of Health domain blueprint,
+ * redistributing any per-domain shortfall proportionally from remaining pool items.
+ */
+export function sampleBlueprintQuestions(
+  pool = [],
+  totalCount = 100,
+  domains = EXAM_DOMAINS,
+  rng = Math.random
+) {
+  const allocations = allocateBlueprintCounts(totalCount, domains);
+  const desiredTotal = Math.min(totalCount, pool.length);
+
+  const buckets = new Map(domains.map((d) => [d.name, []]));
+  const untaggedBucket = [];
+  for (const q of pool) {
+    if (q?.domain && buckets.has(q.domain)) {
+      buckets.get(q.domain).push(q);
+    } else if (q) {
+      untaggedBucket.push(q);
+    }
+  }
+
+  const chosen = [];
+  const chosenIds = new Set();
+  const targetByDomain = {};
+  const actualByDomain = {};
+
+  for (const alloc of allocations) {
+    targetByDomain[alloc.name] = alloc.targetCount;
+    const shuffledBucket = shuffleArray(buckets.get(alloc.name) || [], rng);
+    const takeCount = Math.min(alloc.targetCount, shuffledBucket.length);
+    const picked = shuffledBucket.slice(0, takeCount);
+    for (const q of picked) {
+      chosen.push(q);
+      chosenIds.add(q.id);
+    }
+    actualByDomain[alloc.name] = picked.length;
+  }
+
+  let hasShortfall = Object.keys(targetByDomain).some(
+    (name) => (actualByDomain[name] || 0) < (targetByDomain[name] || 0)
+  );
+
+  if (chosen.length < desiredTotal) {
+    hasShortfall = true;
+    const remainingPool = shuffleArray(
+      pool.filter((q) => q && !chosenIds.has(q.id)),
+      rng
+    );
+    for (const q of remainingPool) {
+      if (chosen.length >= desiredTotal) break;
+      chosen.push(q);
+      chosenIds.add(q.id);
+      if (q.domain) {
+        actualByDomain[q.domain] = (actualByDomain[q.domain] || 0) + 1;
+      }
+    }
+  }
+
+  const shuffledFinal = shuffleArray(chosen, rng);
+
+  return {
+    questions: shuffledFinal,
+    blueprintMeta: {
+      totalRequested: totalCount,
+      totalSelected: shuffledFinal.length,
+      hasShortfall,
+      targetByDomain,
+      actualByDomain,
+      untaggedRemaining: untaggedBucket.length,
+    },
+  };
+}
+
+/**
+ * Computes per-domain score breakdown for a completed or active exam session.
+ */
+export function computeExamDomainBreakdown(exam, domains = EXAM_DOMAINS) {
+  if (!exam || !Array.isArray(exam.questions) || exam.questions.length === 0) return [];
+  const counts = {};
+
+  exam.questions.forEach((q, idx) => {
+    if (!q?.domain) return;
+    if (!counts[q.domain]) {
+      counts[q.domain] = { correct: 0, total: 0 };
+    }
+    counts[q.domain].total += 1;
+    const userChoice = exam.userAnswers?.[idx];
+    const shuffled = exam.shuffledOptionsCache?.[idx];
+    if (shuffled && userChoice !== undefined && userChoice === shuffled.correctIndex) {
+      counts[q.domain].correct += 1;
+    }
+  });
+
+  return domains
+    .filter((d) => counts[d.name]?.total > 0)
+    .map((d) => {
+      const { correct, total } = counts[d.name];
+      return {
+        domainId: d.id,
+        order: d.order,
+        name: d.name,
+        shortName: d.shortName,
+        weight: d.weight,
+        correct,
+        total,
+        pct: total > 0 ? Math.round((correct / total) * 100) : 0,
+      };
+    });
+}
 
 /**
  * Creates a new exam session from the given filter criteria.
@@ -17,15 +187,30 @@ export function createExamSession({
   mistakes = new Set(),
   source = 'ALL',
   category = 'ALL',
+  domain = 'ALL',
   countChoice = '10',
+  blueprintMode = false,
   rng = Math.random,
 } = {}) {
   const isMistakesOnly = countChoice === 'MISTAKES_ONLY';
+  const isBlueprint =
+    !isMistakesOnly && (Boolean(blueprintMode) || countChoice === 'BLUEPRINT_100');
+
+  const parsedTopic = parseTopicFilterValue(category);
+  const effectiveDomain =
+    isBlueprint && domain === 'ALL'
+      ? 'ALL'
+      : domain && domain !== 'ALL'
+        ? domain
+        : parsedTopic.domain;
+  const effectiveCategory = isBlueprint ? 'ALL' : parsedTopic.category;
+
   const pool = filterQuestionsPool({
     allQuestions,
     savedExams,
     source,
-    category,
+    category: effectiveCategory,
+    domain: effectiveDomain,
     mistakesOnly: isMistakesOnly,
     mistakes,
   });
@@ -46,13 +231,24 @@ export function createExamSession({
     };
   }
 
-  let shuffledQuestions = shuffleArray(pool, rng);
-  const requestedCount = isMistakesOnly
-    ? shuffledQuestions.length
-    : Number.parseInt(String(countChoice), 10) || 10;
+  let selectedQuestions;
+  let blueprintMeta = null;
 
-  if (shuffledQuestions.length > requestedCount) {
-    shuffledQuestions = shuffledQuestions.slice(0, requestedCount);
+  if (isBlueprint) {
+    const targetTotal =
+      countChoice === 'BLUEPRINT_100' ? 100 : Number.parseInt(String(countChoice), 10) || 100;
+    const sampled = sampleBlueprintQuestions(pool, targetTotal, EXAM_DOMAINS, rng);
+    selectedQuestions = sampled.questions;
+    blueprintMeta = sampled.blueprintMeta;
+  } else {
+    selectedQuestions = shuffleArray(pool, rng);
+    const requestedCount = isMistakesOnly
+      ? selectedQuestions.length
+      : Number.parseInt(String(countChoice), 10) || 10;
+
+    if (selectedQuestions.length > requestedCount) {
+      selectedQuestions = selectedQuestions.slice(0, requestedCount);
+    }
   }
 
   return {
@@ -61,7 +257,9 @@ export function createExamSession({
       isSavedExam: false,
       savedExamId: null,
       savedExamTitle: null,
-      questions: shuffledQuestions,
+      isBlueprint,
+      blueprintMeta,
+      questions: selectedQuestions,
       currentIndex: 0,
       userAnswers: {},
       flagged: new Set(),
@@ -206,6 +404,11 @@ export function gradeExamSession({
     nextCategoryStats[cat] = { ...stats };
   }
 
+  const nextDomainStats = {};
+  for (const [dom, stats] of Object.entries(userStats?.domainStats || {})) {
+    nextDomainStats[dom] = { ...stats };
+  }
+
   let totalAnswered = Number(userStats?.totalAnswered) || 0;
   let totalCorrect = Number(userStats?.totalCorrect) || 0;
   const examsCompleted = (Number(userStats?.examsCompleted) || 0) + 1;
@@ -224,6 +427,16 @@ export function gradeExamSession({
       nextCategoryStats[cat] = { correct: 0, total: 0 };
     }
     nextCategoryStats[cat].total++;
+
+    if (q.domain) {
+      if (!nextDomainStats[q.domain]) {
+        nextDomainStats[q.domain] = { correct: 0, total: 0 };
+      }
+      nextDomainStats[q.domain].total++;
+      if (isCorrect) {
+        nextDomainStats[q.domain].correct++;
+      }
+    }
 
     if (isCorrect) {
       correctCount++;
@@ -265,11 +478,14 @@ export function gradeExamSession({
     );
   }
 
+  const gradedExam = {
+    ...exam,
+    shuffledOptionsCache: nextShuffledCache,
+  };
+
   return {
-    exam: {
-      ...exam,
-      shuffledOptionsCache: nextShuffledCache,
-    },
+    exam: gradedExam,
+    examDomainBreakdown: computeExamDomainBreakdown(gradedExam),
     scorePct,
     correctCount,
     wrongCount: total - correctCount,
@@ -285,6 +501,7 @@ export function gradeExamSession({
       examsCompleted,
       lastResetAt: Number(userStats?.lastResetAt) || 0,
       categoryStats: nextCategoryStats,
+      domainStats: nextDomainStats,
     },
   };
 }

@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { TOTAL_CATALOG_QUESTIONS } from '../../app/js/config.js';
 import {
   VALID_CATEGORIES,
+  VALID_CLUSTERS_BY_DOMAIN,
+  VALID_DOMAINS,
   normalizeOrigExplanation,
   stripLiteratureLine,
 } from '../../tools/build-questions.js';
@@ -219,6 +221,8 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
       assert.strictEqual(dst.id, src.id, `ID mismatch at index ${i}`);
       assert.strictEqual(dst.source, src.source.trim(), `Source mismatch on ${src.id}`);
       assert.strictEqual(dst.category, src.category, `Category mismatch on ${src.id}`);
+      assert.strictEqual(dst.domain, src.domain, `Domain mismatch on ${src.id}`);
+      assert.strictEqual(dst.cluster, src.cluster, `Cluster mismatch on ${src.id}`);
       assert.strictEqual(dst.question, src.question.trim(), `Question stem mismatch on ${src.id}`);
       assert.deepStrictEqual(
         dst.options,
@@ -298,6 +302,13 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
 
   it('Check 4: Schema, syllabus-alignment & pedagogical invariants (DATA-01..DATA-05)', () => {
     const validCategories = new Set(VALID_CATEGORIES);
+    const validDomains = new Set(VALID_DOMAINS);
+    const domainCounts = Object.fromEntries(VALID_DOMAINS.map((d) => [d, 0]));
+    const demoDomains = new Set(demoPayload.questions.map((q) => q.domain));
+    for (const dom of VALID_DOMAINS) {
+      assert.ok(demoDomains.has(dom), `Demo catalog must include domain: ${dom}`);
+    }
+
     const seenIds = new Set();
     const obsoleteRe =
       /אבירם|קירקפטריק|סימפסון|תקשורת מקרבת|הגישה המוטיבציונית|148\/2018|148\/18/;
@@ -312,6 +323,12 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
       seenIds.add(q.id);
 
       assert.ok(validCategories.has(q.category), `Invalid category on ${q.id}: ${q.category}`);
+      assert.ok(validDomains.has(q.domain), `Invalid domain on ${q.id}: ${q.domain}`);
+      assert.ok(
+        VALID_CLUSTERS_BY_DOMAIN[q.domain]?.has(q.cluster),
+        `Invalid cluster "${q.cluster}" for domain "${q.domain}" on ${q.id}`
+      );
+      domainCounts[q.domain] += 1;
       assert.ok(
         Array.isArray(q.options) && q.options.length >= 3 && q.options.length <= 4,
         `Options count out of range on ${q.id}`
@@ -348,6 +365,15 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
         /•\s*(מקור בספרות|עיגון בספרות)/.test(q.detailedExplanation),
         false,
         `Unstripped literature source line on ${q.id}`
+      );
+    });
+
+    // Ensure sufficient pool depth in every official domain for a full 40/22/20/9/9 exam
+    const blueprintMins = [40, 22, 20, 9, 9];
+    VALID_DOMAINS.forEach((dom, i) => {
+      assert.ok(
+        domainCounts[dom] >= blueprintMins[i],
+        `Domain "${dom}" has ${domainCounts[dom]} items, below blueprint quota ${blueprintMins[i]}`
       );
     });
   });

@@ -2,10 +2,12 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeDashboardStats,
+  computeDomainReadiness,
+  findPriorityWeakestDomain,
   findWeakestCategory,
   createResetStatsPayload,
 } from '../../app/js/domain/stats.js';
-import { CATEGORIES } from '../../app/js/config.js';
+import { CATEGORIES, EXAM_DOMAINS } from '../../app/js/config.js';
 
 describe('app/js/domain/stats.js — Accuracy, Category Breakdown & Weakest Category (STATS-01..STATS-04)', () => {
   it('computes overall accuracy, category breakdown, and identifies weakest category [STATS-01, STATS-02]', () => {
@@ -42,5 +44,32 @@ describe('app/js/domain/stats.js — Accuracy, Category Breakdown & Weakest Cate
     assert.equal(reset.mistakes.size, 0);
     assert.equal(reset.userStats.totalAnswered, 0);
     assert.equal(reset.userStats.lastResetAt, 1700000099000);
+    assert.deepEqual(reset.userStats.domainStats, {});
+  });
+
+  it('computes weighted predicted exam score and prioritizes weakest domain by expected points lost [DOMAIN-STATS-01]', () => {
+    // D1 weight=40% at 60% accuracy => 16.0 expected points lost
+    // D4 weight=9% at 40% accuracy => 5.4 expected points lost
+    // Weighted average over D1 (40) + D4 (9) = 49% weight: (40*0.6 + 9*0.4)/49 = 27.6/49 = 56%
+    const userStats = {
+      totalAnswered: 15,
+      totalCorrect: 8,
+      examsCompleted: 1,
+      categoryStats: {},
+      domainStats: {
+        [EXAM_DOMAINS[0].name]: { correct: 6, total: 10 },
+        [EXAM_DOMAINS[3].name]: { correct: 2, total: 5 },
+      },
+    };
+
+    const readiness = computeDomainReadiness({ userStats, domains: EXAM_DOMAINS });
+    assert.equal(readiness.testedDomainsCount, 2);
+    assert.equal(readiness.coveredWeight, 49);
+    assert.equal(readiness.predictedExamScore, 56);
+    assert.equal(readiness.priorityWeakestDomain.id, 'D1');
+    assert.equal(readiness.priorityWeakestDomain.expectedPointsLost, 16);
+
+    const priority = findPriorityWeakestDomain(EXAM_DOMAINS, userStats);
+    assert.equal(priority.id, 'D1');
   });
 });

@@ -142,6 +142,10 @@ export function createStorageAdapter({
             rawStats.categoryStats && typeof rawStats.categoryStats === 'object'
               ? { ...rawStats.categoryStats }
               : {},
+          domainStats:
+            rawStats.domainStats && typeof rawStats.domainStats === 'object'
+              ? { ...rawStats.domainStats }
+              : {},
         },
       };
     } catch {
@@ -214,6 +218,8 @@ export function createStorageAdapter({
         isSavedExam: Boolean(currentExam.isSavedExam),
         savedExamId: currentExam.savedExamId || null,
         savedExamTitle: currentExam.savedExamTitle || null,
+        isBlueprint: Boolean(currentExam.isBlueprint),
+        blueprintMeta: currentExam.blueprintMeta || null,
         currentIndex: Number(currentExam.currentIndex) || 0,
         userAnswers: currentExam.userAnswers || {},
         flagged: Array.from(
@@ -277,6 +283,8 @@ export function createStorageAdapter({
           isSavedExam: Boolean(data.isSavedExam),
           savedExamId: data.savedExamId || null,
           savedExamTitle: data.savedExamTitle || null,
+          isBlueprint: Boolean(data.isBlueprint),
+          blueprintMeta: data.blueprintMeta || null,
           questions: restoredQuestions,
           currentIndex: Math.min(Number(data.currentIndex) || 0, restoredQuestions.length - 1),
           userAnswers: data.userAnswers || {},

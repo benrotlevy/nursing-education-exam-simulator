@@ -8,7 +8,7 @@ const LETTERS = ['א', 'ב', 'ג', 'ד', 'ה'];
 /**
  * Formats a question and its currently displayed (shuffled) options into a structured
  * Hebrew prompt grounded in the Israeli Ministry of Health Nursing Administration syllabus.
- * @param {{ category?: string, source?: string, question: string }} question
+ * @param {{ domain?: string, cluster?: string, category?: string, source?: string, question: string }} question
  * @param {string[]} displayedOptions
  * @returns {string}
  */
@@ -16,13 +16,16 @@ export function formatQuestionForAI(question, displayedOptions = []) {
   const formattedOptions = displayedOptions
     .map((opt, idx) => `  ${LETTERS[idx] || idx + 1}. ${opt}`)
     .join('\n');
+  const domainLine = question.domain
+    ? `• תחום במבחן הממשלתי: ${question.domain}${question.cluster ? ` (${question.cluster})` : ''}\n`
+    : '';
 
   return `שלום! אני לומד/ת למבחן ההסמכה הממשלתי בהדרכה קלינית בסיעוד של משרד הבריאות (מנהל הסיעוד בישראל).
 אשמח לעזרתך כמומחה בכיר בהדרכה קלינית בסיעוד בניתוח השאלה הבאה מתוך מבחני ההסמכה.
 
 ═══════════════════════════════════════════════════════════════
 📌 פרטי השאלה:
-• תחום / קטגוריה: ${question.category || 'הדרכה קלינית בסיעוד'}
+${domainLine}• תחום / קטגוריה: ${question.category || 'הדרכה קלינית בסיעוד'}
 • מקור: ${question.source || 'שחזור מבחן ממשלתי'}
 ═══════════════════════════════════════════════════════════════
 
@@ -34,7 +37,7 @@ ${formattedOptions}
 
 ═══════════════════════════════════════════════════════════════
 🎯 הנחיות למענה:
-אנא בסס את תשובתך על סילבוס מנהל הסיעוד וספרות החובה הרשמית (ספרו של רמי אבירם, Bastable, Billings & Halstead, הטקסונומיה של בלום, מעגל הלמידה של קולב, מודל השיפוט הקליני של טאנר, חוזרי מנהל הסיעוד וקוד האתיקה לאחיות בישראל).
+אנא בסס את תשובתך על סילבוס מנהל הסיעוד וספרות החובה הרשמית (Smith, Carpenter & Fitzpatrick — Encyclopedia of Nursing Education (2015), O'Connor (2015), חוזרי מנהל הסיעוד, חוק למניעת הטרדה מינית (1998), חוק למניעת אלימות במוסדות רפואיים (2011) וקוד האתיקה לאחיות בישראל (2018)).
 
 אנא הצג את תשובתך במבנה הברור הבא:
 1. ✅ התשובה הנכונה ביותר: (ציין את אות התשובה ואת ניסוחה המדויק).

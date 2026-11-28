@@ -813,6 +813,86 @@ describe('firestore.rules — Automated Security Rules Logic Verification (SEC-0
       assert.equal(allowed, false, 'Overflow totalAnswered must be rejected');
     });
 
+    it('permits optional userStats.domainStats map up to 20 keys and rejects invalid types or > 20 keys', () => {
+      const withDomainStats = createValidUserDoc({
+        userStats: {
+          totalAnswered: 10,
+          totalCorrect: 8,
+          examsCompleted: 1,
+          categoryStats: {},
+          domainStats: {
+            'מודלים, גישות ושיטות הוראה והדרכה': { correct: 4, total: 5 },
+            'משוב והערכה': { correct: 4, total: 5 },
+          },
+          lastResetAt: 1710000000000,
+        },
+      });
+      assert.equal(
+        evaluate({
+          request: {
+            auth: { uid: 'alice', token: { email: 'alice@hospital.org.il', email_verified: true } },
+            resource: { data: withDomainStats },
+          },
+          resource: { data: createValidUserDoc() },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        true,
+        'Valid userStats.domainStats map must be permitted'
+      );
+
+      const nonMapDomainStats = createValidUserDoc({
+        userStats: {
+          totalAnswered: 10,
+          totalCorrect: 8,
+          examsCompleted: 1,
+          categoryStats: {},
+          domainStats: ['bad'],
+        },
+      });
+      assert.equal(
+        evaluate({
+          request: {
+            auth: { uid: 'alice', token: { email: 'alice@hospital.org.il', email_verified: true } },
+            resource: { data: nonMapDomainStats },
+          },
+          resource: { data: createValidUserDoc() },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        false,
+        'Non-map domainStats must be rejected'
+      );
+
+      const oversizedDomainStats = {};
+      for (let i = 0; i < 21; i++) {
+        oversizedDomainStats[`D_${i}`] = { correct: 1, total: 1 };
+      }
+      assert.equal(
+        evaluate({
+          request: {
+            auth: { uid: 'alice', token: { email: 'alice@hospital.org.il', email_verified: true } },
+            resource: {
+              data: createValidUserDoc({
+                userStats: {
+                  totalAnswered: 10,
+                  totalCorrect: 8,
+                  examsCompleted: 1,
+                  categoryStats: {},
+                  domainStats: oversizedDomainStats,
+                },
+              }),
+            },
+          },
+          resource: { data: createValidUserDoc() },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        false,
+        'Oversized domainStats (> 20 keys) must be rejected'
+      );
+    });
+
     it('rejects creation when email exceeds 320 characters or is not a string', () => {
       const docLongEmail = createValidUserDoc({
         email: 'a'.repeat(321) + '@example.com',
