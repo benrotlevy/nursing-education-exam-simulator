@@ -202,7 +202,7 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
 
     assert.equal(runtimePayload.schemaVersion, 2);
     assert.equal(runtimePayload.totalQuestions, TOTAL_CATALOG_QUESTIONS);
-    assert.equal(sourceQuestions.length, 1079);
+    assert.equal(sourceQuestions.length, 1122);
 
     for (const q of sourceQuestions) {
       assert.ok(
@@ -304,6 +304,7 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
     const validCategories = new Set(VALID_CATEGORIES);
     const validDomains = new Set(VALID_DOMAINS);
     const domainCounts = Object.fromEntries(VALID_DOMAINS.map((d) => [d, 0]));
+    const clusterCounts = {};
     const demoDomains = new Set(demoPayload.questions.map((q) => q.domain));
     for (const dom of VALID_DOMAINS) {
       assert.ok(demoDomains.has(dom), `Demo catalog must include domain: ${dom}`);
@@ -329,6 +330,8 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
         `Invalid cluster "${q.cluster}" for domain "${q.domain}" on ${q.id}`
       );
       domainCounts[q.domain] += 1;
+      const clusterKey = `${q.domain}::${q.cluster}`;
+      clusterCounts[clusterKey] = (clusterCounts[clusterKey] || 0) + 1;
       assert.ok(
         Array.isArray(q.options) && q.options.length >= 3 && q.options.length <= 4,
         `Options count out of range on ${q.id}`
@@ -376,5 +379,16 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
         `Domain "${dom}" has ${domainCounts[dom]} items, below blueprint quota ${blueprintMins[i]}`
       );
     });
+
+    // Ensure every single one of the 19 official syllabus clusters has >= 10 active questions
+    for (const dom of VALID_DOMAINS) {
+      for (const cl of VALID_CLUSTERS_BY_DOMAIN[dom] || []) {
+        const count = clusterCounts[`${dom}::${cl}`] || 0;
+        assert.ok(
+          count >= 10,
+          `Cluster "${dom} :: ${cl}" has only ${count} active items (minimum required: 10)`
+        );
+      }
+    }
   });
 });

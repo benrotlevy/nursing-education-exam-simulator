@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.7.0] - 2026-11-29
+
+### Added
+
+- **Priority 3 Syllabus Gap Closure — 43 New Smith (2015)-Grounded MCQs (`467 -> 510` Active, `1,079 -> 1,122` Master)**:
+  - Authored and validated 43 new clinical-vignette and concept-level Hebrew questions (`q_1080`–`q_1122`) grounded strictly in Smith, Carpenter & Fitzpatrick (2015), _Encyclopedia of Nursing Education_, filling all previously zero-coverage and thin syllabus topics (`Academic Leadership`, `Academic Partnerships / DEU`, `Art and Reflection`, `Art of Nursing`, `Clinical Remediation`, `Concept Maps`, `Decision Case Method`, `Engagement`, `Interprofessional Communication / TeamSTEPPS / IPE`, `Mentoring / Protégé / Transition`, `Moral Integrity`, `Risk Assessment / RAPSS / Risk for Failure`, `Self-Directed Learning`, `Self-Evaluation & Measurement`, `Student Cheating`, and `Transformative Learning`).
+  - Lifted every thin cluster across all 5 domains to **`>= 10` active questions** (`D4_C3` 3→10, `D2_C4` 4→10, `D4_C2` 10→13, `D4_C1` 12→15, `D2_C1` 14→19), boosting Domain 2 from 51→65 and Domain 4 from 45→58, while tagging all 4 new focused-practice sets (`< 20` items each) cleanly outside Saved Exams' full-exam reconstruction filter.
+  - Updated `TOTAL_CATALOG_QUESTIONS = 510` in [`app/js/config.js`](app/js/config.js), [`app/index.html`](app/index.html), rebuilt & AES-256-GCM encrypted [`app/data/questions.enc.json`](app/data/questions.enc.json) + [`app/data/questions-demo.json`](app/data/questions-demo.json), added a `>= 10` per-cluster depth regression guard across all 19 clusters in [`tests/data/questions.schema.test.js`](tests/data/questions.schema.test.js), and bumped [`app/sw.js`](app/sw.js) cache to `nursing-exam-sim-v2.7.0`.
+
+---
+
 ## [2.6.0] - 2026-11-28
 
 ### Added
