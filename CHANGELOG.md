@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.7.1] - 2026-11-29
+
+### Fixed
+
+- **Clarified `q_065` Stem & Syllabus Citations (`8TqL8G6gCYxeXtpkPLut`)**:
+  - Updated `q_065` stem to explicitly define the role as `מפקח/משגיח בשדה הקליני (Supervisor)` and added O'Connor (2015, Ch. 3) alongside Smith et al. (2015, pp. 57–58, 252, 385–387) plus structured bulleted distractor explanations.
+  - Rebuilt and re-encrypted [`app/data/questions.enc.json`](app/data/questions.enc.json) and bumped [`app/sw.js`](app/sw.js) cache to `nursing-exam-sim-v2.7.1`.
+
+---
+
 ## [2.7.0] - 2026-11-29
 
 ### Added
