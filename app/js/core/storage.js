@@ -324,12 +324,24 @@ export function createStorageAdapter({
       if (!currentStudy || !Array.isArray(currentStudy.questions)) {
         return false;
       }
+      const serializedEliminated = {};
+      if (currentStudy.eliminated && typeof currentStudy.eliminated === 'object') {
+        for (const [qIdx, setObj] of Object.entries(currentStudy.eliminated)) {
+          if (setObj instanceof Set && setObj.size > 0) {
+            serializedEliminated[qIdx] = Array.from(setObj);
+          } else if (Array.isArray(setObj) && setObj.length > 0) {
+            serializedEliminated[qIdx] = [...setObj];
+          }
+        }
+      }
+
       const payload = {
         schemaVersion: SCHEMA_VERSION,
         currentIndex: Number(currentStudy.currentIndex) || 0,
         mistakesOnly: Boolean(currentStudy.mistakesOnly),
         selectedCategory: currentStudy.selectedCategory || 'ALL',
         userAnswers: currentStudy.userAnswers || {},
+        eliminated: serializedEliminated,
         questionIds: currentStudy.questions.map((q) => q.id),
         shuffledOptionsCache: currentStudy.shuffledOptionsCache || {},
       };
@@ -366,12 +378,22 @@ export function createStorageAdapter({
         return null;
       }
 
+      const restoredEliminated = {};
+      if (data.eliminated && typeof data.eliminated === 'object') {
+        for (const [qIdx, arr] of Object.entries(data.eliminated)) {
+          if (Array.isArray(arr)) {
+            restoredEliminated[qIdx] = new Set(arr);
+          }
+        }
+      }
+
       return {
         questions: restoredQuestions,
         currentIndex: Math.min(Number(data.currentIndex) || 0, restoredQuestions.length - 1),
         mistakesOnly: Boolean(data.mistakesOnly),
         selectedCategory: data.selectedCategory || 'ALL',
         shuffledOptionsCache: data.shuffledOptionsCache || {},
+        eliminated: restoredEliminated,
         userAnswers: data.userAnswers || {},
       };
     } catch {

@@ -63,7 +63,41 @@ export function createStudyDeck({
     mistakesOnly: Boolean(mistakesOnly),
     selectedCategory: selectedCategory || 'ALL',
     shuffledOptionsCache: {},
+    eliminated: {},
     userAnswers: {},
+  };
+}
+
+/**
+ * Toggles personal distractor elimination (strike-through) on an unanswered Study question option.
+ */
+export function toggleEliminateStudyOption(
+  study,
+  optionIndex,
+  questionIndex = study?.currentIndex
+) {
+  if (!study || !Array.isArray(study.questions) || !study.questions[questionIndex]) {
+    return study;
+  }
+  if (study.userAnswers?.[questionIndex] !== undefined) {
+    return study;
+  }
+
+  const prevSet = study.eliminated?.[questionIndex];
+  const nextSet = new Set(prevSet instanceof Set ? prevSet : []);
+
+  if (nextSet.has(optionIndex)) {
+    nextSet.delete(optionIndex);
+  } else {
+    nextSet.add(optionIndex);
+  }
+
+  return {
+    ...study,
+    eliminated: {
+      ...(study.eliminated || {}),
+      [questionIndex]: nextSet,
+    },
   };
 }
 
@@ -174,10 +208,22 @@ export function answerStudyQuestion({
     nextMistakeTimestamps = res.mistakeTimestamps;
   }
 
+  let nextEliminated = hydratedStudy.eliminated || {};
+  const prevEliminatedForQ = nextEliminated[idx];
+  if (prevEliminatedForQ instanceof Set && prevEliminatedForQ.has(selectedOptionIndex)) {
+    const updatedSet = new Set(prevEliminatedForQ);
+    updatedSet.delete(selectedOptionIndex);
+    nextEliminated = {
+      ...nextEliminated,
+      [idx]: updatedSet,
+    };
+  }
+
   return {
     isCorrect,
     study: {
       ...hydratedStudy,
+      eliminated: nextEliminated,
       userAnswers: {
         ...(hydratedStudy.userAnswers || {}),
         [idx]: selectedOptionIndex,
@@ -238,6 +284,7 @@ export function advanceStudyQuestion(
     ),
     currentIndex: 0,
     shuffledOptionsCache: {},
+    eliminated: {},
     userAnswers: {},
   };
 }

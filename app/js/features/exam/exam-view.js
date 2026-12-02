@@ -171,8 +171,17 @@ export function renderActiveExamQuestion({ document = globalThis.document, exam 
       item.innerHTML = `
         <div class="option-letter">${escapeHTML(letter)}</div>
         <div class="option-content">${escapeHTML(optText)}</div>
-        <button type="button" class="btn-eliminate-option" data-action="toggle-eliminate-option" data-index="${optIdx}" title="${isEliminated ? 'בטל פסילת מסיח' : 'פסול מסיח (סימון קו חוצה)'}" aria-label="פסילת מסיח">
-          ✕
+        <button
+          type="button"
+          class="btn-eliminate-option"
+          data-action="toggle-eliminate-option"
+          data-index="${optIdx}"
+          aria-pressed="${isEliminated ? 'true' : 'false'}"
+          title="${isEliminated ? 'בטל פסילת מסיח' : 'פסול מסיח (סימון קו חוצה)'}"
+          aria-label="${isEliminated ? 'בטל פסילת מסיח' : 'פסול מסיח'}"
+        >
+          <span class="eliminate-icon" aria-hidden="true">${isEliminated ? '↩' : '✕'}</span>
+          <span class="eliminate-label">${isEliminated ? 'בטל' : 'פסול'}</span>
         </button>
       `;
       container.appendChild(item);

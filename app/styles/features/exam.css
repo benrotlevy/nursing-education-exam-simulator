@@ -77,6 +77,8 @@
   font-weight: 600;
   color: #1e293b;
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding-top: 2px;
 }
 
@@ -455,5 +457,12 @@
     width: 100%;
     justify-content: space-between;
     margin-top: 4px;
+  }
+}
+
+@media (max-width: 420px) {
+  .option-item {
+    gap: 10px;
+    padding: 12px;
   }
 }

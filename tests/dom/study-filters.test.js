@@ -274,4 +274,44 @@ describe('tests/dom/study-filters.test.js — Study Filter Dynamic Re-indexing &
       '💡 מצב למידה: משוב מיידי והסברים'
     );
   });
+
+  it('toggles personal distractor elimination in Study Mode without answering and removes eliminate buttons once answered', () => {
+    const { document, app } = setupStudyDOMEnv();
+    const firstOpt = document.querySelector('#studyOptionsContainer .option-item');
+    const elimBtn = firstOpt.querySelector('.btn-eliminate-option');
+    assert.ok(elimBtn, 'Expected .btn-eliminate-option in Study Mode');
+    assert.equal(elimBtn.getAttribute('aria-pressed'), 'false');
+
+    // Eliminate first option -> applies .eliminated and keeps explanation hidden (did not answer)
+    elimBtn.click();
+    const afterElimOpt = document.querySelector('#studyOptionsContainer .option-item');
+    const afterElimBtn = afterElimOpt.querySelector('.btn-eliminate-option');
+    assert.equal(afterElimOpt.classList.contains('eliminated'), true);
+    assert.equal(afterElimBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(
+      document.getElementById('studyExplanationBox').classList.contains('visible'),
+      false
+    );
+    assert.equal(app.store.getState().currentStudy.eliminated[0].has(0), true);
+
+    // Un-eliminate
+    afterElimBtn.click();
+    assert.equal(
+      document
+        .querySelector('#studyOptionsContainer .option-item')
+        .classList.contains('eliminated'),
+      false
+    );
+
+    // Answering the question reveals feedback and removes eliminate buttons
+    document.querySelector('#studyOptionsContainer .option-item').click();
+    assert.equal(
+      document.getElementById('studyExplanationBox').classList.contains('visible'),
+      true
+    );
+    assert.equal(
+      document.querySelectorAll('#studyOptionsContainer .btn-eliminate-option').length,
+      0
+    );
+  });
 });

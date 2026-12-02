@@ -996,8 +996,13 @@ export function mountApplication({
       studyController.setStudySubView('MAP');
       router.switchTab('study');
     },
-    'answer-study-option': (_event, el) => {
+    'answer-study-option': (event, el) => {
+      if (event.target?.closest?.('[data-action="toggle-eliminate-study-option"]')) return;
       studyController.answerStudyQuestion(Number(el.getAttribute('data-index')));
+    },
+    'toggle-eliminate-study-option': (event, el) => {
+      event.stopPropagation();
+      studyController.toggleEliminateStudyOption(Number(el.getAttribute('data-index')));
     },
     'prev-study-question': () => studyController.prevStudyQuestion(),
     'next-study-question': () => studyController.nextStudyQuestion(),
@@ -1089,6 +1094,7 @@ export function mountApplication({
     window.onStudyFilterChange = () => studyController.onStudyFilterChange();
     window.toggleStudyMistakesOnly = () => studyController.toggleStudyMistakesOnly();
     window.answerStudyQuestion = (idx) => studyController.answerStudyQuestion(idx);
+    window.toggleEliminateStudyOption = (idx) => studyController.toggleEliminateStudyOption(idx);
     window.prevStudyQuestion = () => studyController.prevStudyQuestion();
     window.nextStudyQuestion = () => studyController.nextStudyQuestion();
     window.copyCurrentStudyQuestionForAI = () => studyController.copyCurrentStudyQuestionForAI();

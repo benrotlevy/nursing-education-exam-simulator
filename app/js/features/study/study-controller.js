@@ -8,6 +8,7 @@ import {
   createStudyDeck,
   ensureStudyQuestionShuffle,
   answerStudyQuestion as answerStudyDomain,
+  toggleEliminateStudyOption as toggleEliminateStudyDomain,
   advanceStudyQuestion,
 } from '../../domain/study-session.js';
 import { getShuffledQuestionOptions } from '../../domain/shuffle.js';
@@ -197,6 +198,15 @@ export function createStudyController({
     }
   }
 
+  function toggleEliminateStudyOption(optionIndex) {
+    const state = store.getState();
+    const nextStudy = toggleEliminateStudyDomain(state.currentStudy, Number(optionIndex));
+    if (nextStudy === state.currentStudy) return;
+    store.setState({ currentStudy: nextStudy }, 'study/eliminate-option');
+    storage.saveStudySession(nextStudy);
+    syncStudyDOM();
+  }
+
   function prevStudyQuestion() {
     const state = store.getState();
     if (state.currentStudy.currentIndex > 0) {
@@ -275,6 +285,7 @@ export function createStudyController({
     onStudyFilterChange,
     toggleStudyMistakesOnly,
     answerStudyQuestion,
+    toggleEliminateStudyOption,
     prevStudyQuestion,
     nextStudyQuestion,
     copyCurrentStudyQuestionForAI,

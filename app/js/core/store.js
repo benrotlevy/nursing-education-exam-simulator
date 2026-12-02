@@ -51,6 +51,7 @@ export function createInitialState() {
       mistakesOnly: false,
       selectedCategory: 'ALL',
       shuffledOptionsCache: {},
+      eliminated: {},
       userAnswers: {},
     },
   };

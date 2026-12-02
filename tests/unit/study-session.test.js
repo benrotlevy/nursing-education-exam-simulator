@@ -4,6 +4,7 @@ import {
   createStudyDeck,
   ensureStudyQuestionShuffle,
   answerStudyQuestion,
+  toggleEliminateStudyOption,
   advanceStudyQuestion,
 } from '../../app/js/domain/study-session.js';
 import { loadTestQuestions } from '../helpers/load-test-questions.js';
@@ -120,5 +121,39 @@ describe('app/js/domain/study-session.js — Study Deck, Immediate Feedback & Wr
     });
     assert.equal(wrapped.currentIndex, 0);
     assert.equal(wrapped.questions[0].id, qD.id);
+    assert.deepEqual(wrapped.eliminated, {});
+  });
+
+  it('toggles distractor elimination per question in Study Mode, clears it upon selecting that option, and is immutable once answered', () => {
+    const subset = allQuestions.slice(0, 2);
+    let study = ensureStudyQuestionShuffle(
+      createStudyDeck({ allQuestions: subset, selectedCategory: 'ALL' }),
+      0
+    );
+
+    // Eliminate option 1 and option 2 on question 0
+    study = toggleEliminateStudyOption(study, 1);
+    study = toggleEliminateStudyOption(study, 2);
+    assert.equal(study.eliminated[0].has(1), true);
+    assert.equal(study.eliminated[0].has(2), true);
+
+    // Question 1 stays untouched
+    assert.equal(study.eliminated[1], undefined);
+
+    // Un-eliminate option 1
+    study = toggleEliminateStudyOption(study, 1);
+    assert.equal(study.eliminated[0].has(1), false);
+    assert.equal(study.eliminated[0].has(2), true);
+
+    // Answering with option 2 clears option 2's elimination and locks further toggling
+    const answered = answerStudyQuestion({
+      study,
+      userStats: { totalAnswered: 0, totalCorrect: 0, examsCompleted: 0, categoryStats: {} },
+      selectedOptionIndex: 2,
+    }).study;
+    assert.equal(answered.eliminated[0].has(2), false);
+
+    const afterAnswerToggle = toggleEliminateStudyOption(answered, 0);
+    assert.equal(afterAnswerToggle, answered);
   });
 });

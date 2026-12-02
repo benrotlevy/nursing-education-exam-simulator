@@ -88,23 +88,53 @@ test.describe('UX-01: Ultra-Narrow Viewport (320px) & Viewport Rotation Stress',
         await page.locator('#screenExamSetup button.btn-primary').click();
         await expect(page.locator('#screenActiveExam')).toBeVisible();
 
-        // 1. Verify distractor elimination button hit areas (>= 44x44px)
-        const eliminateButtons = page.locator('.btn-eliminate-option');
-        const count = await eliminateButtons.count();
-        expect(count).toBeGreaterThan(0);
+        // 1. Verify Exam Mode distractor elimination button hit areas (>= 44x44px)
+        const examEliminateButtons = page.locator('#examOptionsContainer .btn-eliminate-option');
+        const examCount = await examEliminateButtons.count();
+        expect(examCount).toBeGreaterThan(0);
 
-        for (let i = 0; i < count; i++) {
-          const btn = eliminateButtons.nth(i);
+        for (let i = 0; i < examCount; i++) {
+          const btn = examEliminateButtons.nth(i);
           const box = await btn.boundingBox();
-          expect(box, `Eliminate button ${i} bounding box must exist`).toBeTruthy();
+          expect(box, `Exam eliminate button ${i} bounding box must exist`).toBeTruthy();
           expect(
             box.width,
-            `Eliminate button ${i} width (${box.width}px) must be >= 44px at ${vp.width}x${vp.height}`
+            `Exam eliminate button ${i} width (${box.width}px) must be >= 44px at ${vp.width}x${vp.height}`
           ).toBeGreaterThanOrEqual(44);
           expect(
             box.height,
-            `Eliminate button ${i} height (${box.height}px) must be >= 44px at ${vp.width}x${vp.height}`
+            `Exam eliminate button ${i} height (${box.height}px) must be >= 44px at ${vp.width}x${vp.height}`
           ).toBeGreaterThanOrEqual(44);
+        }
+
+        // Abandon active exam cleanly before switching to Study Mode
+        await page.locator('#btnAbandonExam').click();
+        await page.locator('#appModalConfirmBtn').click();
+
+        // 2. Verify Study Mode distractor elimination button hit areas (>= 44x44px) and zero overlap
+        await page.locator('#bNavStudy').click();
+        await expect(page.locator('#screenStudyMode')).toBeVisible();
+        const studyOptionItems = page.locator('#studyOptionsContainer .option-item');
+        const studyCount = await studyOptionItems.count();
+        expect(studyCount).toBeGreaterThan(0);
+
+        for (let i = 0; i < studyCount; i++) {
+          const item = studyOptionItems.nth(i);
+          const content = item.locator('.option-content');
+          const elimBtn = item.locator('.btn-eliminate-option');
+          const elimBox = await elimBtn.boundingBox();
+          const contentBox = await content.boundingBox();
+          expect(elimBox, `Study eliminate button ${i} bounding box must exist`).toBeTruthy();
+          expect(contentBox).toBeTruthy();
+          expect(elimBox.width).toBeGreaterThanOrEqual(44);
+          expect(elimBox.height).toBeGreaterThanOrEqual(44);
+
+          const overlapsX =
+            contentBox.x < elimBox.x + elimBox.width && contentBox.x + contentBox.width > elimBox.x;
+          const overlapsY =
+            contentBox.y < elimBox.y + elimBox.height &&
+            contentBox.y + contentBox.height > elimBox.y;
+          expect(overlapsX && overlapsY).toBe(false);
         }
       });
 

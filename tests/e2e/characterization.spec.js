@@ -116,9 +116,22 @@ test.describe('Characterization E2E Suite (Laptop, Tablet, Pixel 10 Pro XL, Gala
       dialog.dismiss();
     });
 
+    // Eliminate and restore first option before answering in Study Mode
+    const firstStudyOption = page.locator('#studyOptionsContainer .option-item').first();
+    await firstStudyOption.locator('.btn-eliminate-option').click();
+    await expect(firstStudyOption).toHaveClass(/eliminated/);
+    await expect(firstStudyOption.locator('.btn-eliminate-option')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(page.locator('#studyExplanationBox')).toBeHidden();
+    await firstStudyOption.locator('.btn-eliminate-option').click();
+    await expect(firstStudyOption).not.toHaveClass(/eliminated/);
+
     // Click first study option
-    await page.locator('#studyOptionsContainer .option-item').first().click();
+    await firstStudyOption.click();
     await expect(page.locator('#studyExplanationBox')).toBeVisible();
+    await expect(page.locator('#studyOptionsContainer .btn-eliminate-option')).toHaveCount(0);
 
     // Click Copy for AI button
     await page.locator('#btnCopyStudyAI').click();

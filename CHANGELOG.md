@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.9.0] - 2026-12-02
+
+### Added
+
+- **Personal Distractor Elimination ("Rule Out Wrong Option") Across Study & Exam Modes**:
+  - Added per-question distractor elimination (`eliminated: {}` in `store.js`, `toggleEliminateStudyOption()` in [`app/js/domain/study-session.js`](app/js/domain/study-session.js), and `sessionStorage` serialization/restoration in [`app/js/core/storage.js`](app/js/core/storage.js)) so students can strike through wrong options in **Study Mode** just like in **Exam Mode**.
+  - Added accessible `.btn-eliminate-option` controls to unanswered options in [`app/js/features/study/study-view.js`](app/js/features/study/study-view.js) wired via [`study-controller.js`](app/js/features/study/study-controller.js) and [`main.js`](app/js/main.js); once a Study question is answered, the elimination button clears cleanly so revealed feedback and explanations stay unobstructed.
+  - Upgraded `.btn-eliminate-option` in [`app/styles/components/buttons.css`](app/styles/components/buttons.css) and [`app/styles/features/exam.css`](app/styles/features/exam.css) across all viewports (`✕ פסול` / `↩ בטל` pill on desktop/tablet/landscape mobile with `>= 44x44px` hit areas, and a crisp `44x44px` circular icon button on ultra-narrow `<= 420px` screens with `overflow-wrap: anywhere` preventing overlap).
+  - Added automated unit, storage, DOM, and cross-viewport E2E tests in [`tests/unit/study-session.test.js`](tests/unit/study-session.test.js), [`tests/integration/storage.test.js`](tests/integration/storage.test.js), [`tests/dom/study-filters.test.js`](tests/dom/study-filters.test.js), [`tests/e2e/responsive-stress.spec.js`](tests/e2e/responsive-stress.spec.js), and [`tests/e2e/characterization.spec.js`](tests/e2e/characterization.spec.js); bumped [`app/sw.js`](app/sw.js) cache to `nursing-exam-sim-v2.9.0`.
+
+---
+
 ## [2.8.3] - 2026-12-02
 
 ### Improved

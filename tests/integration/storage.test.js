@@ -101,6 +101,7 @@ describe('app/js/core/storage.js — Persistence & Corrupt-JSON Resilience (SYNC
       mistakesOnly: true,
       selectedCategory: 'משוב, הערכה ורפלקציה',
       userAnswers: { 0: 1 },
+      eliminated: { 1: new Set([0, 2]) },
       shuffledOptionsCache: {},
     });
 
@@ -109,6 +110,9 @@ describe('app/js/core/storage.js — Persistence & Corrupt-JSON Resilience (SYNC
     assert.equal(restoredStudy.currentIndex, 1);
     assert.equal(restoredStudy.mistakesOnly, true);
     assert.equal(restoredStudy.selectedCategory, 'משוב, הערכה ורפלקציה');
+    assert.equal(restoredStudy.eliminated[1] instanceof Set, true);
+    assert.equal(restoredStudy.eliminated[1].has(0), true);
+    assert.equal(restoredStudy.eliminated[1].has(2), true);
 
     storage.saveActiveTab('saved-exams');
     assert.equal(storage.loadActiveTab(), 'saved-exams');
