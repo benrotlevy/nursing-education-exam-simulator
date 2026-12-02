@@ -1,6 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { shuffleArray, getShuffledQuestionOptions } from '../../app/js/domain/shuffle.js';
+import {
+  getQuestionAttemptCount,
+  getShuffledQuestionOptions,
+  incrementQuestionAttempt,
+  normalizeQuestionAttempts,
+  orderQuestionsByAttempts,
+  shuffleArray,
+} from '../../app/js/domain/shuffle.js';
 import { loadTestQuestions } from '../helpers/load-test-questions.js';
 
 const questions = await loadTestQuestions();
@@ -26,5 +33,29 @@ describe('app/js/domain/shuffle.js — Fisher-Yates & Option Tracking (POOL-01, 
       assert.equal(shuffled.options.length, q.options.length);
       assert.equal(shuffled.options[shuffled.correctIndex], expectedCorrectText);
     }
+  });
+
+  it('orders questions strictly ascending by attempt count while shuffling within each tier [ATTEMPTS-01]', () => {
+    const items = [{ id: 'q_a' }, { id: 'q_b' }, { id: 'q_c' }, { id: 'q_d' }, { id: 'q_e' }];
+    const attempts = normalizeQuestionAttempts({
+      q_a: 3,
+      q_b: 1,
+      q_c: 0,
+      q_d: -2,
+      bad_null: null,
+    });
+    assert.deepEqual(attempts, { q_a: 3, q_b: 1 });
+    assert.equal(getQuestionAttemptCount('q_a', attempts), 3);
+    assert.equal(getQuestionAttemptCount('q_c', attempts), 0);
+
+    const incremented = incrementQuestionAttempt(attempts, 'q_b');
+    assert.equal(incremented.q_b, 2);
+
+    const ordered = orderQuestionsByAttempts(items, attempts, () => 0);
+    // Tier 0: q_c, q_d, q_e (in shuffled order); Tier 1: q_b; Tier 3: q_a
+    assert.deepEqual(new Set(ordered.slice(0, 3).map((q) => q.id)), new Set(['q_c', 'q_d', 'q_e']));
+    assert.equal(ordered[3].id, 'q_b');
+    assert.equal(ordered[4].id, 'q_a');
+    assert.deepEqual(orderQuestionsByAttempts([], attempts), []);
   });
 });

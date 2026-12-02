@@ -5,7 +5,7 @@
  */
 
 const CACHE_PREFIX = 'nursing-exam-sim-';
-const CACHE_NAME = `${CACHE_PREFIX}v2.7.1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2.8.0`;
 
 const CORE_ASSETS = [
   './',

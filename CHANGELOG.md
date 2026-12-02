@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.8.0] - 2026-12-02
+
+### Added
+
+- **Per-Question Practice Counter, Unanswered-First Smart Ordering & True Unique Coverage**:
+  - Added optional `userStats.questionAttempts` counter map (`{ [questionId]: count }`) across `store.js`, `storage.js`, `sync-merge.js`, `stats.js`, `cloud-sync.js`, and [`firestore.rules`](firestore.rules) (`isValidUserStats`), synced with monotonic `Math.max` per question and cleared cleanly on `lastResetAt` resets.
+  - Counted attempts from both **Study Mode** (live on answer) and **Exam Mode** (on submit for answered questions only).
+  - Implemented `orderQuestionsByAttempts()` in [`app/js/domain/shuffle.js`](app/js/domain/shuffle.js) so Study Mode decks (across all domains, clusters, categories, mistakes, and wrap-around) and Exam Mode / `BLUEPRINT_100` selection prioritize unanswered (`0`) and least-practiced questions first while shuffling within each tier.
+  - Displayed practice count badges (`🆕 טרם תורגלה` / `🔁 תורגלה פעם 1` / `🔁 תורגלה N פעמים`) in Study Mode and Exam Results Review (kept hidden during live active exams), added Study Mode header unseen pill (`🆕 X חדשות` / `✅ כולן תורגלו`), and surfaced true unique question coverage (`כוסו X/Y`) on the Guided Learning Map and Statistics domain breakdown.
+  - Bumped [`app/sw.js`](app/sw.js) cache to `nursing-exam-sim-v2.8.0`.
+
+---
+
 ## [2.7.1] - 2026-11-29
 
 ### Fixed

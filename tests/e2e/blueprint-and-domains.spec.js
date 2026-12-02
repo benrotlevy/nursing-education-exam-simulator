@@ -55,11 +55,12 @@ test.describe('PRIORITY-1 E2E: Official 5-Domain Blueprint (40/22/20/9/9) & Weig
     );
     expect(setupOverflow).toBe(false);
 
-    // 2. Start exam and verify exact 100-question 40/22/20/9/9 domain split in active exam
+    // 2. Start exam and verify exact 100-question 40/22/20/9/9 domain split in active exam (attempts hidden!)
     await page.locator('#screenExamSetup button[data-action="start-exam"]').click();
     await expect(page.locator('#screenActiveExam')).toBeVisible();
     await expect(page.locator('#examProgressCount')).toContainText('1 מתוך 100');
     await expect(page.locator('#examQDomain')).toBeVisible();
+    await expect(page.locator('#screenActiveExam .badge-attempts')).toHaveCount(0);
 
     const domainCounts = await page.evaluate(() => {
       const qs = window.app.store.getState().currentExam.questions;
@@ -75,7 +76,7 @@ test.describe('PRIORITY-1 E2E: Official 5-Domain Blueprint (40/22/20/9/9) & Weig
     expect(domainCounts[EXAM_DOMAINS[3].name]).toBe(9);
     expect(domainCounts[EXAM_DOMAINS[4].name]).toBe(9);
 
-    // Answer Q1, jump to Q100 via Quick Grid, and submit
+    // Answer Q1, jump to Q100 via Quick Grid (leave Q100 unanswered), and submit
     await page.locator('#examOptionsContainer .option-item').first().click();
     await page.locator('#examQuickGrid .grid-q-btn').nth(99).click();
     await expect(page.locator('#examProgressCount')).toContainText('100 מתוך 100');
@@ -83,11 +84,17 @@ test.describe('PRIORITY-1 E2E: Official 5-Domain Blueprint (40/22/20/9/9) & Weig
     await expect(page.locator('#appModalDialog')).toBeVisible();
     await page.locator('#appModalConfirmBtn').click();
 
-    // 3. Exam Results displays per-domain breakdown across all 5 official domains
+    // 3. Exam Results displays per-domain breakdown + practice count badges (Q1=1, Q100=0)
     await expect(page.locator('#screenExamResults')).toBeVisible();
     const resultsBreakdown = page.locator('#examResultsDomainBreakdown');
     await expect(resultsBreakdown).toBeVisible();
     await expect(resultsBreakdown.locator('.results-domain-row')).toHaveCount(5);
+    await expect(
+      page.locator('#examReviewList .review-item').nth(0).locator('.badge-attempts')
+    ).toContainText('תורגלה פעם 1');
+    await expect(
+      page.locator('#examReviewList .review-item').nth(99).locator('.badge-attempts')
+    ).toContainText('טרם תורגלה');
 
     const resultsOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth
@@ -151,19 +158,33 @@ test.describe('PRIORITY-1 E2E: Official 5-Domain Blueprint (40/22/20/9/9) & Weig
     );
     expect(mapOverflow).toBe(false);
 
-    // Open 5-Question Concept Card inside D1_C1
+    // Open 5-Question Concept Card inside D1_C1 and verify unique coverage text
     const d1c1Card = page.locator('.lmap-cluster-card[data-cluster-id="D1_C1"]');
+    await expect(d1c1Card.locator('.lmap-cluster-meta')).toContainText('כוסו');
     await d1c1Card.locator('.lmap-concept-summary').click();
     await expect(d1c1Card.locator('.lmap-fiveq-grid')).toBeVisible();
 
-    // Practice cluster D1_C1 directly -> filters Study Mode to cluster:D1_C1 & shows reading reference
+    // Practice cluster D1_C1 directly -> filters Study Mode to cluster:D1_C1, shows 0-attempt badge & unseen pill
     await d1c1Card.locator('[data-action="practice-cluster"]').click();
     await expect(page.locator('#studyPracticePanel')).toBeVisible();
     await expect(page.locator('#studyCategoryFilter')).toHaveValue('cluster:D1_C1');
+    await expect(page.locator('#studyQAttempts')).toContainText('טרם תורגלה');
+    const unseenBefore = await page.locator('#studyUnseenBadge').textContent();
+    expect(unseenBefore).toContain('חדשות');
 
+    // Answer question -> live attempts badge updates to "תורגלה פעם 1" and unseen count decreases by 1
     await page.locator('#studyOptionsContainer .option-item').first().click();
+    await expect(page.locator('#studyQAttempts')).toContainText('תורגלה פעם 1');
+    const unseenAfter = await page.locator('#studyUnseenBadge').textContent();
+    expect(unseenAfter).not.toBe(unseenBefore);
+
     await expect(page.locator('#studyExplanationBox')).toBeVisible();
     await page.locator('#studyExplanationBox .expl-accordion-summary').click();
     await expect(page.locator('#studyExplanationBox .expl-reading-ref')).toBeVisible();
+
+    const studyOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    expect(studyOverflow).toBe(false);
   });
 });

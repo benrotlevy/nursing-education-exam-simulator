@@ -105,6 +105,10 @@ describe('app/js/domain/exam-session.js — Exam Lifecycle & Grading (EXAM-01..E
     assert.equal(graded.userStats.totalAnswered, 4);
     assert.equal(graded.userStats.totalCorrect, 1);
     assert.equal(graded.userStats.examsCompleted, 1);
+    assert.equal(graded.userStats.questionAttempts[sample[0].id], 1);
+    assert.equal(graded.userStats.questionAttempts[sample[1].id], 1);
+    assert.equal(graded.userStats.questionAttempts[sample[2].id], undefined);
+    assert.equal(graded.userStats.questionAttempts[sample[3].id], undefined);
 
     // Q0 was answered right -> removed from mistakes! Q1, Q2, Q3 added to mistakes!
     assert.equal(graded.mistakes.has(sample[0].id), false);
@@ -216,5 +220,37 @@ describe('app/js/domain/exam-session.js — Exam Lifecycle & Grading (EXAM-01..E
     assert.equal(res.ok, true);
     assert.equal(res.exam.questions.length, 100);
     assert.equal(res.exam.blueprintMeta.hasShortfall, true);
+  });
+
+  it('prioritizes unanswered questions before repeated ones in regular and blueprint exams [ATTEMPTS-EXAM-01]', () => {
+    const d1Pool = allQuestions.filter((q) => q.domain === EXAM_DOMAINS[0].name);
+    const unseenTarget = d1Pool.slice(0, 5);
+    const seenAttempts = {};
+    for (const q of d1Pool.slice(5)) {
+      seenAttempts[q.id] = 3;
+    }
+
+    const regularRes = createExamSession({
+      allQuestions: d1Pool,
+      category: 'domain:D1',
+      countChoice: '5',
+      questionAttempts: seenAttempts,
+    });
+    assert.equal(regularRes.ok, true);
+    assert.deepEqual(
+      new Set(regularRes.exam.questions.map((q) => q.id)),
+      new Set(unseenTarget.map((q) => q.id))
+    );
+
+    const bpRes = createExamSession({
+      allQuestions,
+      countChoice: 'BLUEPRINT_100',
+      questionAttempts: seenAttempts,
+    });
+    assert.equal(bpRes.ok, true);
+    const selectedIds = new Set(bpRes.exam.questions.map((q) => q.id));
+    for (const q of unseenTarget) {
+      assert.equal(selectedIds.has(q.id), true, `Expected unseen D1 item ${q.id} in Blueprint`);
+    }
   });
 });

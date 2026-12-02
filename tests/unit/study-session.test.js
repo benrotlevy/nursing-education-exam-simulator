@@ -94,5 +94,31 @@ describe('app/js/domain/study-session.js — Study Deck, Immediate Feedback & Wr
     assert.equal(res.isCorrect, true);
     assert.equal(res.userStats.clusterStats.D3_C4.total, 1);
     assert.equal(res.userStats.clusterStats.D3_C4.correct, 1);
+    assert.equal(res.userStats.questionAttempts[prepared.questions[0].id], 1);
+  });
+
+  it('orders unanswered questions first, increments attempts on answer, and re-orders on wrap-around [ATTEMPTS-STUDY-01]', () => {
+    const subset = allQuestions.slice(0, 4);
+    const [qA, qB, qC, qD] = subset;
+    const deck = createStudyDeck({
+      allQuestions: subset,
+      selectedCategory: 'ALL',
+      questionAttempts: { [qA.id]: 2, [qB.id]: 1 },
+      rng: () => 0.5,
+    });
+
+    const firstTwoIds = new Set(deck.questions.slice(0, 2).map((q) => q.id));
+    assert.deepEqual(firstTwoIds, new Set([qC.id, qD.id]));
+    assert.equal(deck.questions[2].id, qB.id);
+    assert.equal(deck.questions[3].id, qA.id);
+
+    // Simulate wrap-around when qC is now practiced once and qD remains unseen
+    const wrapped = advanceStudyQuestion({ ...deck, currentIndex: 3 }, 1, () => 0.5, {
+      [qA.id]: 2,
+      [qB.id]: 1,
+      [qC.id]: 1,
+    });
+    assert.equal(wrapped.currentIndex, 0);
+    assert.equal(wrapped.questions[0].id, qD.id);
   });
 });

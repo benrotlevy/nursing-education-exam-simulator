@@ -9,8 +9,8 @@ import {
   EXAM_DOMAINS,
   OPTION_LETTERS,
 } from '../../config.js';
-import { getDomainMeta } from '../../domain/question-pool.js';
-import { getShuffledQuestionOptions } from '../../domain/shuffle.js';
+import { formatQuestionAttemptsBadge, getDomainMeta } from '../../domain/question-pool.js';
+import { getQuestionAttemptCount, getShuffledQuestionOptions } from '../../domain/shuffle.js';
 import { escapeHTML } from '../../ui/dom.js';
 import { renderExplanationHTML } from '../../ui/explanation-card.js';
 
@@ -79,17 +79,26 @@ export function syncStudyFilterControls({ document = globalThis.document, study 
   }
 }
 
-export function renderStudyQuestionView({ document = globalThis.document, study } = {}) {
+export function renderStudyQuestionView({
+  document = globalThis.document,
+  study,
+  questionAttempts = {},
+} = {}) {
   if (!study) return;
   const total = Array.isArray(study.questions) ? study.questions.length : 0;
 
   const totalCountEl = document?.getElementById('studyTotalCount');
   if (totalCountEl) totalCountEl.textContent = String(total);
 
+  const attemptsEl = document?.getElementById('studyQAttempts');
+  const unseenEl = document?.getElementById('studyUnseenBadge');
+
   const box = document?.getElementById('studyExplanationBox');
 
   if (total === 0) {
     box?.classList.remove('visible');
+    if (attemptsEl) attemptsEl.style.display = 'none';
+    if (unseenEl) unseenEl.style.display = 'none';
     const curIdxEl = document?.getElementById('studyCurrentIndex');
     if (curIdxEl) curIdxEl.textContent = '0';
     const qTextEl = document?.getElementById('studyQText');
@@ -109,6 +118,16 @@ export function renderStudyQuestionView({ document = globalThis.document, study 
   const curIdxEl = document?.getElementById('studyCurrentIndex');
   if (curIdxEl) curIdxEl.textContent = String(study.currentIndex + 1);
 
+  if (unseenEl) {
+    const unseenCount = study.questions.filter(
+      (item) => getQuestionAttemptCount(item?.id, questionAttempts) === 0
+    ).length;
+    unseenEl.style.display = 'inline-flex';
+    unseenEl.classList.toggle('is-unseen', unseenCount > 0);
+    unseenEl.classList.toggle('is-complete', unseenCount === 0);
+    unseenEl.textContent = unseenCount > 0 ? `🆕 ${unseenCount} חדשות` : '✅ כולן תורגלו';
+  }
+
   const domainEl = document?.getElementById('studyQDomain');
   if (domainEl) {
     const domMeta = getDomainMeta(q.domain);
@@ -125,6 +144,14 @@ export function renderStudyQuestionView({ document = globalThis.document, study 
 
   const srcEl = document?.getElementById('studyQSource');
   if (srcEl) srcEl.textContent = q.source || 'שחזור';
+
+  if (attemptsEl) {
+    const badge = formatQuestionAttemptsBadge(getQuestionAttemptCount(q.id, questionAttempts));
+    attemptsEl.style.display = 'inline-flex';
+    attemptsEl.textContent = badge.text;
+    attemptsEl.classList.toggle('is-unseen', badge.isUnseen);
+    attemptsEl.classList.toggle('is-practiced', !badge.isUnseen);
+  }
 
   const unverifiedEl = document?.getElementById('studyQUnverified');
   if (unverifiedEl) {

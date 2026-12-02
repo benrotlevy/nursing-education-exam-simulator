@@ -5,7 +5,12 @@
  */
 
 import { EXAM_DOMAINS } from '../config.js';
-import { shuffleArray, getShuffledQuestionOptions } from './shuffle.js';
+import {
+  getShuffledQuestionOptions,
+  normalizeQuestionAttempts,
+  orderQuestionsByAttempts,
+  shuffleArray,
+} from './shuffle.js';
 import { filterQuestionsPool, getClusterMeta, parseTopicFilterValue } from './question-pool.js';
 import { recordMistakeAddition, recordMistakeRemoval } from './sync-merge.js';
 
@@ -67,14 +72,15 @@ export function allocateBlueprintCounts(totalCount = 100, domains = EXAM_DOMAINS
 }
 
 /**
- * Samples questions according to the official Ministry of Health domain blueprint,
- * redistributing any per-domain shortfall proportionally from remaining pool items.
+ * Samples questions according to the official Ministry of Health domain blueprint
+ * while prioritizing unanswered/least-practiced items within each domain bucket.
  */
 export function sampleBlueprintQuestions(
   pool = [],
   totalCount = 100,
   domains = EXAM_DOMAINS,
-  rng = Math.random
+  rng = Math.random,
+  questionAttempts = {}
 ) {
   const allocations = allocateBlueprintCounts(totalCount, domains);
   const desiredTotal = Math.min(totalCount, pool.length);
@@ -96,9 +102,13 @@ export function sampleBlueprintQuestions(
 
   for (const alloc of allocations) {
     targetByDomain[alloc.name] = alloc.targetCount;
-    const shuffledBucket = shuffleArray(buckets.get(alloc.name) || [], rng);
-    const takeCount = Math.min(alloc.targetCount, shuffledBucket.length);
-    const picked = shuffledBucket.slice(0, takeCount);
+    const prioritizedBucket = orderQuestionsByAttempts(
+      buckets.get(alloc.name) || [],
+      questionAttempts,
+      rng
+    );
+    const takeCount = Math.min(alloc.targetCount, prioritizedBucket.length);
+    const picked = prioritizedBucket.slice(0, takeCount);
     for (const q of picked) {
       chosen.push(q);
       chosenIds.add(q.id);
@@ -112,8 +122,9 @@ export function sampleBlueprintQuestions(
 
   if (chosen.length < desiredTotal) {
     hasShortfall = true;
-    const remainingPool = shuffleArray(
+    const remainingPool = orderQuestionsByAttempts(
       pool.filter((q) => q && !chosenIds.has(q.id)),
+      questionAttempts,
       rng
     );
     for (const q of remainingPool) {
@@ -191,6 +202,7 @@ export function createExamSession({
   cluster = 'ALL',
   countChoice = '10',
   blueprintMode = false,
+  questionAttempts = {},
   rng = Math.random,
 } = {}) {
   const isMistakesOnly = countChoice === 'MISTAKES_ONLY';
@@ -244,18 +256,24 @@ export function createExamSession({
   if (isBlueprint) {
     const targetTotal =
       countChoice === 'BLUEPRINT_100' ? 100 : Number.parseInt(String(countChoice), 10) || 100;
-    const sampled = sampleBlueprintQuestions(pool, targetTotal, EXAM_DOMAINS, rng);
+    const sampled = sampleBlueprintQuestions(
+      pool,
+      targetTotal,
+      EXAM_DOMAINS,
+      rng,
+      questionAttempts
+    );
     selectedQuestions = sampled.questions;
     blueprintMeta = sampled.blueprintMeta;
   } else {
-    selectedQuestions = shuffleArray(pool, rng);
+    const prioritized = orderQuestionsByAttempts(pool, questionAttempts, rng);
     const requestedCount = isMistakesOnly
-      ? selectedQuestions.length
+      ? prioritized.length
       : Number.parseInt(String(countChoice), 10) || 10;
 
-    if (selectedQuestions.length > requestedCount) {
-      selectedQuestions = selectedQuestions.slice(0, requestedCount);
-    }
+    const picked =
+      prioritized.length > requestedCount ? prioritized.slice(0, requestedCount) : prioritized;
+    selectedQuestions = shuffleArray(picked, rng);
   }
 
   return {
@@ -421,6 +439,8 @@ export function gradeExamSession({
     nextClusterStats[clId] = { ...stats };
   }
 
+  const nextQuestionAttempts = normalizeQuestionAttempts(userStats?.questionAttempts);
+
   let totalAnswered = Number(userStats?.totalAnswered) || 0;
   let totalCorrect = Number(userStats?.totalCorrect) || 0;
   const examsCompleted = (Number(userStats?.examsCompleted) || 0) + 1;
@@ -432,6 +452,10 @@ export function gradeExamSession({
     }
     const shuffledData = nextShuffledCache[idx];
     const isCorrect = userChoice !== undefined && userChoice === shuffledData.correctIndex;
+
+    if (userChoice !== undefined && q?.id) {
+      nextQuestionAttempts[q.id] = (nextQuestionAttempts[q.id] || 0) + 1;
+    }
 
     totalAnswered++;
     const cat = q.category || 'כללי';
@@ -526,6 +550,7 @@ export function gradeExamSession({
       categoryStats: nextCategoryStats,
       domainStats: nextDomainStats,
       clusterStats: nextClusterStats,
+      questionAttempts: nextQuestionAttempts,
     },
   };
 }

@@ -10,8 +10,8 @@ import {
   OPTION_LETTERS,
 } from '../../config.js';
 import { computeExamDomainBreakdown } from '../../domain/exam-session.js';
-import { getDomainMeta } from '../../domain/question-pool.js';
-import { getShuffledQuestionOptions } from '../../domain/shuffle.js';
+import { formatQuestionAttemptsBadge, getDomainMeta } from '../../domain/question-pool.js';
+import { getQuestionAttemptCount, getShuffledQuestionOptions } from '../../domain/shuffle.js';
 import { escapeHTML } from '../../ui/dom.js';
 import { renderExplanationHTML } from '../../ui/explanation-card.js';
 
@@ -240,6 +240,7 @@ export function renderExamResultsView({
   scorePct = 0,
   correctCount = 0,
   total = 0,
+  questionAttempts = {},
 } = {}) {
   const scoreValEl = document?.getElementById('resScoreVal');
   if (scoreValEl) scoreValEl.textContent = `${scorePct}%`;
@@ -307,10 +308,14 @@ export function renderExamResultsView({
     banner.style.display = exam?.isSavedExam && exam?.savedExamId ? 'flex' : 'none';
   }
 
-  renderExamReviewList({ document, exam });
+  renderExamReviewList({ document, exam, questionAttempts });
 }
 
-export function renderExamReviewList({ document = globalThis.document, exam } = {}) {
+export function renderExamReviewList({
+  document = globalThis.document,
+  exam,
+  questionAttempts = {},
+} = {}) {
   const list = document?.getElementById('examReviewList');
   if (!list || !exam || !Array.isArray(exam.questions)) return;
 
@@ -325,6 +330,11 @@ export function renderExamReviewList({ document = globalThis.document, exam } = 
       const statusText = isCorrect
         ? '<span class="u-text-success u-fw-800">✔ תשובה נכונה</span>'
         : '<span class="u-text-danger u-fw-800">✖ שגיאה</span>';
+
+      const attemptBadge = formatQuestionAttemptsBadge(
+        getQuestionAttemptCount(q.id, questionAttempts)
+      );
+      const attemptBadgeHtml = `<span class="badge badge-attempts ${attemptBadge.isUnseen ? 'is-unseen' : 'is-practiced'}">${escapeHTML(attemptBadge.text)}</span>`;
 
       const optionsHtml = shuffledData.options
         .map((opt, oIdx) => {
@@ -358,7 +368,7 @@ export function renderExamReviewList({ document = globalThis.document, exam } = 
       return `
         <div class="review-item ${isCorrect ? 'was-correct' : 'was-wrong'}">
           <div class="review-item-header">
-            <span class="review-item-meta">${metaLabel}</span>
+            <span class="review-item-meta">${metaLabel} ${attemptBadgeHtml}</span>
             ${statusText}
           </div>
           <div class="review-item-question">${escapeHTML(q.question)}</div>

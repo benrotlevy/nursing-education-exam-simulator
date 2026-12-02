@@ -4,12 +4,18 @@
  * and wrap-around deck reshuffling (STUDY-01..STUDY-03).
  */
 
-import { shuffleArray, getShuffledQuestionOptions } from './shuffle.js';
+import {
+  getShuffledQuestionOptions,
+  incrementQuestionAttempt,
+  normalizeQuestionAttempts,
+  orderQuestionsByAttempts,
+} from './shuffle.js';
 import { filterQuestionsPool, getClusterMeta, parseTopicFilterValue } from './question-pool.js';
 import { recordMistakeAddition, recordMistakeRemoval } from './sync-merge.js';
 
 /**
- * Builds a freshly shuffled study deck filtered by domain, cluster, legacy category, or `mistakesOnly` (STUDY-01).
+ * Builds a smartly ordered study deck (unanswered first, shuffled within each attempt tier)
+ * filtered by domain, cluster, legacy category, or `mistakesOnly` (STUDY-01).
  */
 export function createStudyDeck({
   allQuestions = [],
@@ -19,6 +25,7 @@ export function createStudyDeck({
   selectedDomain = 'ALL',
   selectedCluster = 'ALL',
   mistakesOnly = false,
+  questionAttempts = {},
   rng = Math.random,
 } = {}) {
   const parsed = parseTopicFilterValue(selectedCategory);
@@ -51,7 +58,7 @@ export function createStudyDeck({
   });
 
   return {
-    questions: shuffleArray(pool, rng),
+    questions: orderQuestionsByAttempts(pool, questionAttempts, rng),
     currentIndex: 0,
     mistakesOnly: Boolean(mistakesOnly),
     selectedCategory: selectedCategory || 'ALL',
@@ -146,6 +153,8 @@ export function answerStudyQuestion({
     }
   }
 
+  const nextQuestionAttempts = incrementQuestionAttempt(userStats?.questionAttempts, q.id);
+
   const totalAnswered = (Number(userStats?.totalAnswered) || 0) + 1;
   let totalCorrect = Number(userStats?.totalCorrect) || 0;
   let nextMistakes = new Set(mistakes);
@@ -184,15 +193,21 @@ export function answerStudyQuestion({
       categoryStats: nextCategoryStats,
       domainStats: nextDomainStats,
       clusterStats: nextClusterStats,
+      questionAttempts: nextQuestionAttempts,
     },
   };
 }
 
 /**
  * Advances to the next or previous question in the study deck.
- * Advancing past the last question wraps around to index 0 with a fresh shuffle (STUDY-03).
+ * Advancing past the last question wraps around using unanswered/least-practiced priority (STUDY-03).
  */
-export function advanceStudyQuestion(study, direction = 1, rng = Math.random) {
+export function advanceStudyQuestion(
+  study,
+  direction = 1,
+  rng = Math.random,
+  questionAttempts = {}
+) {
   const total = Array.isArray(study?.questions) ? study.questions.length : 0;
   if (total === 0) return study;
 
@@ -213,10 +228,14 @@ export function advanceStudyQuestion(study, direction = 1, rng = Math.random) {
     };
   }
 
-  // Wrap around with fresh shuffle and clean answer/option cache (STUDY-03)
+  // Wrap around with unanswered/least-practiced priority + fresh intra-tier shuffle (STUDY-03)
   return {
     ...study,
-    questions: shuffleArray(study.questions, rng),
+    questions: orderQuestionsByAttempts(
+      study.questions,
+      normalizeQuestionAttempts(questionAttempts),
+      rng
+    ),
     currentIndex: 0,
     shuffledOptionsCache: {},
     userAnswers: {},

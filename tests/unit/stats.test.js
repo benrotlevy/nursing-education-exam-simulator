@@ -74,15 +74,26 @@ describe('app/js/domain/stats.js — Accuracy, Category Breakdown & Weakest Cate
     assert.equal(priority.id, 'D1');
 
     const roadmap = computeLearningMapProgress({
+      allQuestions: [
+        { id: 'q_1', domain: EXAM_DOMAINS[0].name, cluster: EXAM_DOMAINS[0].clusters[0].name },
+        { id: 'q_2', domain: EXAM_DOMAINS[0].name, cluster: EXAM_DOMAINS[0].clusters[0].name },
+        { id: 'q_3', domain: EXAM_DOMAINS[0].name, cluster: EXAM_DOMAINS[0].clusters[0].name },
+      ],
       domains: EXAM_DOMAINS,
       userStats: {
         domainStats: userStats.domainStats,
         clusterStats: { D1_C1: { correct: 3, total: 4 } },
+        questionAttempts: { q_1: 3, q_2: 1 },
       },
     });
     assert.equal(roadmap.length, 5);
     assert.equal(roadmap[0].clusters[0].id, 'D1_C1');
     assert.equal(roadmap[0].clusters[0].pct, 75);
+    assert.equal(roadmap[0].clusters[0].uniquePracticed, 2);
+    assert.equal(roadmap[0].clusters[0].unansweredInDb, 1);
+    assert.equal(roadmap[0].domainUniquePracticed, 2);
+    assert.equal(roadmap[0].domainUnansweredInDb, 1);
+    assert.deepEqual(createResetStatsPayload().userStats.questionAttempts, {});
     assert.equal(createResetStatsPayload().userStats.clusterStats !== undefined, true);
   });
 });

@@ -252,6 +252,22 @@ export function reconcileUserProgressWithCatalog({
 }
 
 /**
+ * Formats a clean Hebrew display label for how many times a question has been practiced.
+ * @param {number} [count=0]
+ * @returns {{ count: number, text: string, isUnseen: boolean }}
+ */
+export function formatQuestionAttemptsBadge(count = 0) {
+  const n = Math.max(0, Math.floor(Number(count) || 0));
+  if (n === 0) {
+    return { count: 0, text: '🆕 טרם תורגלה', isUnseen: true };
+  }
+  if (n === 1) {
+    return { count: 1, text: '🔁 תורגלה פעם 1', isUnseen: false };
+  }
+  return { count: n, text: `🔁 תורגלה ${n} פעמים`, isUnseen: false };
+}
+
+/**
  * Filters the active (non-quarantined) question pool by source, official domain, category, and mistakesOnly.
  * @param {Object} options
  * @param {Array<Object>} options.allQuestions

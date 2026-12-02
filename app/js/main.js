@@ -250,6 +250,12 @@ export function mountApplication({
     },
     onStatsReset: () => {
       updateMistakesUI();
+      studyController.initStudyMode();
+      if (store.getState().activeTab === 'study') {
+        studyController.syncStudyDOM();
+      } else {
+        studyController.renderLearningMap();
+      }
       if (controllers.auth) {
         controllers.auth.resetCloudData();
       } else if (window?.cloudSync && typeof window.cloudSync.resetCloudData === 'function') {
@@ -426,6 +432,15 @@ export function mountApplication({
       updateHeaderCounter();
       statsController.renderStats();
       savedExamsController.renderSavedExamsUI();
+      const curStudy = store.getState().currentStudy;
+      if (!curStudy || Object.keys(curStudy.userAnswers || {}).length === 0) {
+        studyController.initStudyMode();
+      }
+      if (store.getState().activeTab === 'study') {
+        studyController.syncStudyDOM();
+      } else {
+        studyController.renderLearningMap();
+      }
     },
     onAuthChanged: (user) => {
       if (user) {

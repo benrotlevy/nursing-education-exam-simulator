@@ -86,8 +86,8 @@ export function renderLearningMapView({
               </div>
 
               <div class="lmap-cluster-meta">
-                <span><bdi dir="ltr">${cl.correct}/${cl.total}</bdi> שנענו</span>
-                <span>${cl.totalInDb} שאלות במאגר</span>
+                <span>כוסו <bdi dir="ltr">${cl.uniquePracticed ?? 0}/${cl.totalInDb}</bdi> (${(cl.unansweredInDb ?? cl.totalInDb) > 0 ? `${cl.unansweredInDb ?? cl.totalInDb} חדשות` : 'הושלם ✓'})</span>
+                <span>דיוק: <bdi dir="ltr">${cl.correct}/${cl.total}</bdi></span>
               </div>
 
               <ul class="lmap-topics-list">
@@ -120,6 +120,8 @@ export function renderLearningMapView({
         .join('');
 
       const domainPctLabel = dom.domainAnswered > 0 ? `${dom.domainAccuracy}%` : 'טרם נבחן';
+      const domainUniqueCount = dom.domainUniquePracticed ?? 0;
+      const domainUnseenCount = dom.domainUnansweredInDb ?? dom.domainTotalInDb;
       const isOpen = idx === 0 ? ' open' : '';
 
       return `
@@ -129,7 +131,7 @@ export function renderLearningMapView({
               <span class="lmap-domain-order">${dom.order}</span>
               <div>
                 <div class="lmap-domain-title">${escapeHTML(dom.name)}</div>
-                <div class="lmap-domain-sub">${dom.clusters.length} מקבצים &bull; ${dom.domainTotalInDb} שאלות במאגר &bull; ${domainPctLabel}</div>
+                <div class="lmap-domain-sub">${dom.clusters.length} מקבצים &bull; כוסו <bdi dir="ltr">${domainUniqueCount}/${dom.domainTotalInDb}</bdi> (${domainUnseenCount} חדשות) &bull; ${domainPctLabel}</div>
               </div>
             </div>
             <div class="lmap-domain-right">

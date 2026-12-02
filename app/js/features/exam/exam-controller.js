@@ -72,6 +72,7 @@ export function createExamController({
       cluster: parsedTopic.cluster,
       countChoice: countVal,
       blueprintMode: isBlueprint,
+      questionAttempts: state.userStats?.questionAttempts,
     });
 
     if (!result.ok) {
@@ -221,6 +222,7 @@ export function createExamController({
       scorePct: graded.scorePct,
       correctCount: graded.correctCount,
       total: graded.totalCount,
+      questionAttempts: graded.userStats?.questionAttempts,
     });
 
     router.switchTab('exam');
@@ -307,6 +309,7 @@ export function createExamController({
         scorePct,
         correctCount,
         total,
+        questionAttempts: state.userStats?.questionAttempts,
       });
     }
   }

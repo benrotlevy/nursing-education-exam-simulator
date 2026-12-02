@@ -27,6 +27,7 @@ export function createInitialState() {
       categoryStats: {},
       domainStats: {},
       clusterStats: {},
+      questionAttempts: {},
     },
     activeTab: 'exam',
     activeExamScreen: 'SETUP', // 'SETUP' | 'ACTIVE' | 'RESULTS'

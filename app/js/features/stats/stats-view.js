@@ -83,7 +83,7 @@ export function renderStatsView({
           <div class="cat-bar-fill" style="width:${domItem.pct}%; background:${domItem.barColor}"></div>
         </div>
         <div class="domain-bar-meta">
-          <span><bdi dir="ltr">${domItem.correct}/${domItem.total}</bdi> שנענו &bull; מתוך ${domItem.totalInDb} שאלות במאגר</span>
+          <span>כוסו <bdi dir="ltr">${domItem.uniquePracticed ?? 0}/${domItem.totalInDb}</bdi> שאלות &bull; <bdi dir="ltr">${domItem.correct}/${domItem.total}</bdi> תשובות</span>
           <span>${pointsText}</span>
         </div>
       `;

@@ -34,6 +34,7 @@ describe('app/js/core/storage.js — Persistence & Corrupt-JSON Resilience (SYNC
         examsCompleted: 2,
         lastResetAt: 1700000005000,
         categoryStats: { 'משוב, הערכה ורפלקציה': { correct: 8, total: 10 } },
+        questionAttempts: { q_001: 3, q_002: 1 },
       },
     });
 
@@ -44,6 +45,7 @@ describe('app/js/core/storage.js — Persistence & Corrupt-JSON Resilience (SYNC
     assert.equal(loaded.savedExams.length, 1);
     assert.equal(loaded.userStats.totalAnswered, 20);
     assert.equal(loaded.userStats.lastResetAt, 1700000005000);
+    assert.deepStrictEqual(loaded.userStats.questionAttempts, { q_001: 3, q_002: 1 });
   });
 
   it('survives corrupt JSON in localStorage and sessionStorage without throwing [SYNC-01]', () => {

@@ -1,3 +1,5 @@
+import { normalizeQuestionAttempts } from './shuffle.js';
+
 /**
  * Cloud & Local State Merge Domain (`app/js/domain/sync-merge.js`)
  * Implements deterministic, timestamp-aware conflict resolution for mistakes (`SYNC-02`)
@@ -192,6 +194,7 @@ export function mergeCloudAndLocalProgress(local = {}, remote = {}) {
       categoryStats: { ...(localStats.categoryStats || {}) },
       domainStats: { ...(localStats.domainStats || {}) },
       clusterStats: { ...(localStats.clusterStats || {}) },
+      questionAttempts: normalizeQuestionAttempts(localStats.questionAttempts),
     };
   } else if (remoteResetAt > localResetAt) {
     mergedStats = {
@@ -202,6 +205,7 @@ export function mergeCloudAndLocalProgress(local = {}, remote = {}) {
       categoryStats: { ...(remoteStats.categoryStats || {}) },
       domainStats: { ...(remoteStats.domainStats || {}) },
       clusterStats: { ...(remoteStats.clusterStats || {}) },
+      questionAttempts: normalizeQuestionAttempts(remoteStats.questionAttempts),
     };
   } else {
     const mergedCategoryStats = {};
@@ -246,6 +250,14 @@ export function mergeCloudAndLocalProgress(local = {}, remote = {}) {
       };
     }
 
+    const localAttempts = normalizeQuestionAttempts(localStats.questionAttempts);
+    const remoteAttempts = normalizeQuestionAttempts(remoteStats.questionAttempts);
+    const mergedQuestionAttempts = {};
+    for (const qId of new Set([...Object.keys(localAttempts), ...Object.keys(remoteAttempts)])) {
+      const val = Math.max(localAttempts[qId] || 0, remoteAttempts[qId] || 0);
+      if (val > 0) mergedQuestionAttempts[qId] = val;
+    }
+
     mergedStats = {
       totalAnswered: Math.max(
         Number(localStats.totalAnswered) || 0,
@@ -263,6 +275,7 @@ export function mergeCloudAndLocalProgress(local = {}, remote = {}) {
       categoryStats: mergedCategoryStats,
       domainStats: mergedDomainStats,
       clusterStats: mergedClusterStats,
+      questionAttempts: mergedQuestionAttempts,
     };
   }
 

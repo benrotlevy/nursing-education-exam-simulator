@@ -5,6 +5,7 @@
  */
 
 import { SCHEMA_VERSION, STORAGE_KEYS, TABS } from '../config.js';
+import { normalizeQuestionAttempts } from '../domain/shuffle.js';
 import { createInitialState } from './store.js';
 
 if (typeof globalThis !== 'undefined' && globalThis.Proxy) {
@@ -150,6 +151,7 @@ export function createStorageAdapter({
             rawStats.clusterStats && typeof rawStats.clusterStats === 'object'
               ? { ...rawStats.clusterStats }
               : {},
+          questionAttempts: normalizeQuestionAttempts(rawStats.questionAttempts),
         },
       };
     } catch {

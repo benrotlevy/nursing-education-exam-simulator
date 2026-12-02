@@ -74,7 +74,11 @@ export function createStudyController({
     }
     const latestState = store.getState();
     syncStudyFilterControls({ document, study: latestState.currentStudy });
-    renderStudyQuestionView({ document, study: latestState.currentStudy });
+    renderStudyQuestionView({
+      document,
+      study: latestState.currentStudy,
+      questionAttempts: latestState.userStats?.questionAttempts,
+    });
     syncSubViewDOM();
   }
 
@@ -103,6 +107,7 @@ export function createStudyController({
         mistakes: state.mistakes,
         selectedCategory,
         mistakesOnly,
+        questionAttempts: state.userStats?.questionAttempts,
       }),
     };
     const cachedStudy = ensureStudyQuestionShuffle(nextStudy, 0);
@@ -193,7 +198,12 @@ export function createStudyController({
 
   function nextStudyQuestion() {
     const state = store.getState();
-    const nextStudy = advanceStudyQuestion(state.currentStudy);
+    const nextStudy = advanceStudyQuestion(
+      state.currentStudy,
+      1,
+      Math.random,
+      state.userStats?.questionAttempts
+    );
     store.setState({ currentStudy: nextStudy }, 'study/next');
     storage.saveStudySession(nextStudy);
     syncStudyDOM();

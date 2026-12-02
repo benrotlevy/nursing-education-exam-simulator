@@ -233,6 +233,7 @@ describe('app/js/domain/sync-merge.js — Timestamped Mistake Deletion & Reset P
           lastResetAt: 9000,
           categoryStats: {},
           domainStats: {},
+          questionAttempts: {},
         },
       },
       {
@@ -243,9 +244,39 @@ describe('app/js/domain/sync-merge.js — Timestamped Mistake Deletion & Reset P
           lastResetAt: 1000,
           categoryStats: {},
           domainStats: { 'משוב והערכה': { correct: 4, total: 4 } },
+          questionAttempts: { q_001: 4 },
         },
       }
     );
     assert.deepEqual(resetMerged.userStats.domainStats, {});
+    assert.deepEqual(resetMerged.userStats.questionAttempts, {});
+
+    const attemptsMerged = mergeCloudAndLocalProgress(
+      {
+        userStats: {
+          totalAnswered: 5,
+          totalCorrect: 4,
+          examsCompleted: 0,
+          lastResetAt: 0,
+          categoryStats: {},
+          questionAttempts: { q_001: 3, q_002: 1 },
+        },
+      },
+      {
+        userStats: {
+          totalAnswered: 7,
+          totalCorrect: 5,
+          examsCompleted: 1,
+          lastResetAt: 0,
+          categoryStats: {},
+          questionAttempts: { q_001: 2, q_002: 4, q_003: 1 },
+        },
+      }
+    );
+    assert.deepEqual(attemptsMerged.userStats.questionAttempts, {
+      q_001: 3,
+      q_002: 4,
+      q_003: 1,
+    });
   });
 });

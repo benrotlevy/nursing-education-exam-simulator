@@ -971,6 +971,85 @@ describe('firestore.rules — Automated Security Rules Logic Verification (SEC-0
       );
     });
 
+    it('permits optional userStats.questionAttempts map up to 2000 keys and rejects invalid types or > 2000 keys', () => {
+      const withAttempts = createValidUserDoc({
+        userStats: {
+          totalAnswered: 5,
+          totalCorrect: 4,
+          examsCompleted: 0,
+          categoryStats: {},
+          domainStats: {},
+          clusterStats: {},
+          questionAttempts: { q_001: 3, q_065: 1 },
+        },
+      });
+      assert.equal(
+        evaluate({
+          request: {
+            auth: { uid: 'alice', token: { email: 'alice@hospital.org.il', email_verified: true } },
+            resource: { data: withAttempts },
+          },
+          resource: { data: createValidUserDoc() },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        true,
+        'Valid userStats.questionAttempts map must be permitted'
+      );
+
+      assert.equal(
+        evaluate({
+          request: {
+            auth: { uid: 'alice', token: { email: 'alice@hospital.org.il', email_verified: true } },
+            resource: {
+              data: createValidUserDoc({
+                userStats: {
+                  totalAnswered: 5,
+                  totalCorrect: 4,
+                  examsCompleted: 0,
+                  categoryStats: {},
+                  questionAttempts: 'bad',
+                },
+              }),
+            },
+          },
+          resource: { data: createValidUserDoc() },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        false,
+        'Non-map questionAttempts must be rejected'
+      );
+
+      const oversizedAttempts = {};
+      for (let i = 0; i < 2001; i++) {
+        oversizedAttempts[`q_${i}`] = 1;
+      }
+      assert.equal(
+        evaluate({
+          request: {
+            auth: { uid: 'alice', token: { email: 'alice@hospital.org.il', email_verified: true } },
+            resource: {
+              data: createValidUserDoc({
+                userStats: {
+                  totalAnswered: 5,
+                  totalCorrect: 4,
+                  examsCompleted: 0,
+                  categoryStats: {},
+                  questionAttempts: oversizedAttempts,
+                },
+              }),
+            },
+          },
+          resource: { data: createValidUserDoc() },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        false,
+        'Oversized questionAttempts (> 2000 keys) must be rejected'
+      );
+    });
+
     it('rejects creation when email exceeds 320 characters or is not a string', () => {
       const docLongEmail = createValidUserDoc({
         email: 'a'.repeat(321) + '@example.com',

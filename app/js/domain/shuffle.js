@@ -40,3 +40,73 @@ export function getShuffledQuestionOptions(question, rng = Math.random) {
     correctIndex: newCorrectIndex,
   };
 }
+
+/**
+ * Returns the sanitized non-negative integer practice count for a question ID.
+ * @param {string} questionId
+ * @param {Record<string, number>} [questionAttempts={}]
+ * @returns {number}
+ */
+export function getQuestionAttemptCount(questionId, questionAttempts = {}) {
+  if (!questionId || !questionAttempts || typeof questionAttempts !== 'object') return 0;
+  const val = Math.floor(Number(questionAttempts[questionId]) || 0);
+  return val > 0 ? val : 0;
+}
+
+/**
+ * Normalizes a questionAttempts map so only valid non-empty IDs with positive integer counts are kept.
+ * @param {Record<string, number>} [raw={}]
+ * @returns {Record<string, number>}
+ */
+export function normalizeQuestionAttempts(raw = {}) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [qId, count] of Object.entries(raw)) {
+    if (!qId) continue;
+    const n = Math.floor(Number(count) || 0);
+    if (n > 0) out[qId] = n;
+  }
+  return out;
+}
+
+/**
+ * Returns a new normalized questionAttempts map with `questionId` incremented by 1.
+ * @param {Record<string, number>} [questionAttempts={}]
+ * @param {string} questionId
+ * @returns {Record<string, number>}
+ */
+export function incrementQuestionAttempt(questionAttempts = {}, questionId) {
+  const next = normalizeQuestionAttempts(questionAttempts);
+  if (questionId) {
+    next[questionId] = (next[questionId] || 0) + 1;
+  }
+  return next;
+}
+
+/**
+ * Orders questions ascending by prior attempt count (0 first, then 1, 2, ...),
+ * independently Fisher-Yates shuffling questions within each attempt tier.
+ * @template {{ id?: string }} T
+ * @param {ReadonlyArray<T>} questions
+ * @param {Record<string, number>} [questionAttempts={}]
+ * @param {() => number} [rng=Math.random]
+ * @returns {T[]}
+ */
+export function orderQuestionsByAttempts(questions = [], questionAttempts = {}, rng = Math.random) {
+  if (!Array.isArray(questions) || questions.length === 0) return [];
+  const buckets = new Map();
+  for (const q of questions) {
+    if (!q) continue;
+    const count = getQuestionAttemptCount(q.id, questionAttempts);
+    if (!buckets.has(count)) {
+      buckets.set(count, []);
+    }
+    buckets.get(count).push(q);
+  }
+  const sortedTiers = Array.from(buckets.keys()).sort((a, b) => a - b);
+  const result = [];
+  for (const tier of sortedTiers) {
+    result.push(...shuffleArray(buckets.get(tier), rng));
+  }
+  return result;
+}
