@@ -187,6 +187,17 @@ export function mountApplication({
     router.updateMobileSectionIndicator();
   }
 
+  function refreshStudyCategorySelector() {
+    const state = store.getState();
+    const activeQuestions = getActiveQuestionPool(state.allQuestions, state.savedExams);
+    populateStudyCategorySelector({
+      document,
+      categories: CATEGORIES,
+      domains: EXAM_DOMAINS,
+      activeQuestions,
+    });
+  }
+
   function notifyCloudSyncPush() {
     if (controllers.auth) {
       controllers.auth.schedulePush();
@@ -205,6 +216,7 @@ export function mountApplication({
     onProgressChanged: () => {
       updateMistakesUI();
       updateHeaderCounter();
+      refreshStudyCategorySelector();
       statsController.renderStats();
       savedExamsController.renderSavedExamsUI();
       notifyCloudSyncPush();
@@ -224,6 +236,9 @@ export function mountApplication({
       studyController.renderLearningMap();
       notifyCloudSyncPush();
     },
+    onStudyViewChanged: () => {
+      router.updateMobileSectionIndicator();
+    },
   });
 
   const savedExamsController = createSavedExamsController({
@@ -236,7 +251,10 @@ export function mountApplication({
     getIsDemoMode: () => !hasFullCatalog && !preloadedQuestions,
     onPoolChanged: () => {
       updateHeaderCounter();
+      refreshStudyCategorySelector();
       studyController.initStudyMode();
+      studyController.renderLearningMap();
+      statsController.renderStats();
       notifyCloudSyncPush();
     },
     onExamStarted: () => {
@@ -522,6 +540,7 @@ export function mountApplication({
       }
       updateMistakesUI();
       updateHeaderCounter();
+      refreshStudyCategorySelector();
       statsController.renderStats();
       savedExamsController.renderSavedExamsUI();
       const curStudy = store.getState().currentStudy;
@@ -848,11 +867,7 @@ export function mountApplication({
       categories: CATEGORIES,
       domains: EXAM_DOMAINS,
     });
-    populateStudyCategorySelector({
-      document,
-      categories: CATEGORIES,
-      domains: EXAM_DOMAINS,
-    });
+    refreshStudyCategorySelector();
 
     updateMistakesUI();
     updateHeaderCounter();

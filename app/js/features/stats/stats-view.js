@@ -13,6 +13,7 @@ export function renderStatsView({
   userStats = {},
   mistakes = new Set(),
   allQuestions = [],
+  savedExams = [],
   categories,
   domains = EXAM_DOMAINS,
   isDemoMode = false,
@@ -21,6 +22,7 @@ export function renderStatsView({
     userStats,
     mistakes,
     allQuestions,
+    savedExams,
     categories,
     domains,
   });
@@ -66,6 +68,13 @@ export function renderStatsView({
           ? `תרומה צפויה: ${domItem.expectedPointsEarned} מתוך ${domItem.weight} נק׳`
           : `שווה ${domItem.weight} נק׳ במבחן הממשלתי`;
 
+      const avail = domItem.activeTotal ?? domItem.totalInDb;
+      const quarantined = domItem.quarantinedCount || 0;
+      const accuracyRowText =
+        domItem.total > 0
+          ? `דיוק מצטבר: <bdi dir="ltr">${domItem.correct}/${domItem.total}</bdi> תשובות`
+          : 'טרם נרשמו תשובות';
+
       domEl.innerHTML = `
         <div class="domain-bar-header">
           <div class="domain-bar-title-group">
@@ -83,8 +92,11 @@ export function renderStatsView({
           <div class="cat-bar-fill" style="width:${domItem.pct}%; background:${domItem.barColor}"></div>
         </div>
         <div class="domain-bar-meta">
-          <span>כוסו <bdi dir="ltr">${domItem.uniquePracticed ?? 0}/${domItem.totalInDb}</bdi> שאלות &bull; <bdi dir="ltr">${domItem.correct}/${domItem.total}</bdi> תשובות</span>
-          <span>${pointsText}</span>
+          <div class="domain-meta-row">
+            <span><strong>${avail}</strong> שאלות לתרגול${quarantined > 0 ? ` (+${quarantined} שמורות במבחן)` : ''} &bull; כוסו <bdi dir="ltr">${domItem.uniquePracticed ?? 0}/${avail}</bdi> שאלות שונות</span>
+            <span>${accuracyRowText} &bull; ${pointsText}</span>
+          </div>
+          ${domItem.hasUntrackedLegacyAnswers ? '<div class="stats-legacy-note">ℹ️ מעקב "שאלות שונות" החל מהעדכון האחרון; תשובות עבר נכללות בדיוק המצטבר.</div>' : ''}
         </div>
       `;
       domainContainer.appendChild(domEl);

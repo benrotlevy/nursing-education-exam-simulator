@@ -18,10 +18,15 @@ export function populateStudyCategorySelector({
   document = globalThis.document,
   categories = [],
   domains = EXAM_DOMAINS,
+  activeQuestions = null,
 } = {}) {
   const studyCatSelect = document?.getElementById('studyCategoryFilter');
   if (studyCatSelect) {
-    studyCatSelect.innerHTML = '<option value="ALL">כל התחומים והנושאים</option>';
+    const prevValue = studyCatSelect.value || 'ALL';
+    const hasCounts = Array.isArray(activeQuestions);
+    studyCatSelect.innerHTML = `<option value="ALL">${
+      hasCounts ? `כל התחומים והנושאים (${activeQuestions.length} שאלות)` : 'כל התחומים והנושאים'
+    }</option>`;
 
     if (Array.isArray(domains) && domains.length > 0) {
       const domainGroup = document.createElement('optgroup');
@@ -29,7 +34,12 @@ export function populateStudyCategorySelector({
       for (const dom of domains) {
         const opt = document.createElement('option');
         opt.value = `${DOMAIN_FILTER_PREFIX}${dom.id}`;
-        opt.textContent = `${dom.order}. ${dom.shortName} (${dom.weight}%)`;
+        if (hasCounts) {
+          const domCount = activeQuestions.filter((q) => q.domain === dom.name).length;
+          opt.textContent = `${dom.order}. ${dom.shortName} (${domCount} שאלות • ${dom.weight}%)`;
+        } else {
+          opt.textContent = `${dom.order}. ${dom.shortName} (${dom.weight}%)`;
+        }
         domainGroup.appendChild(opt);
       }
       studyCatSelect.appendChild(domainGroup);
@@ -40,7 +50,14 @@ export function populateStudyCategorySelector({
         for (const cl of dom.clusters || []) {
           const opt = document.createElement('option');
           opt.value = `${CLUSTER_FILTER_PREFIX}${cl.id}`;
-          opt.textContent = `${cl.emoji} ${dom.order}.${cl.priorityOrder || ''} ${cl.name}`;
+          if (hasCounts) {
+            const clCount = activeQuestions.filter(
+              (q) => q.domain === dom.name && q.cluster === cl.name
+            ).length;
+            opt.textContent = `${cl.emoji} ${dom.order}.${cl.priorityOrder || ''} ${cl.name} (${clCount} שאלות)`;
+          } else {
+            opt.textContent = `${cl.emoji} ${dom.order}.${cl.priorityOrder || ''} ${cl.name}`;
+          }
           clusterGroup.appendChild(opt);
         }
       }
@@ -53,10 +70,20 @@ export function populateStudyCategorySelector({
       for (const cat of categories) {
         const opt = document.createElement('option');
         opt.value = cat;
-        opt.textContent = cat;
+        if (hasCounts) {
+          const catCount = activeQuestions.filter((q) => q.category === cat).length;
+          opt.textContent = `${cat} (${catCount})`;
+        } else {
+          opt.textContent = cat;
+        }
         catGroup.appendChild(opt);
       }
       studyCatSelect.appendChild(catGroup);
+    }
+
+    const hasPrev = Array.from(studyCatSelect.options || []).some((o) => o.value === prevValue);
+    if (hasPrev) {
+      studyCatSelect.value = prevValue;
     }
   }
 }

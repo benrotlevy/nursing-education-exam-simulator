@@ -24,12 +24,14 @@ export function createStudyController({
   toast,
   getIsDemoMode = () => false,
   onProgressChanged,
+  onStudyViewChanged,
 } = {}) {
   function renderLearningMap() {
     const state = store.getState();
     return renderLearningMapView({
       document,
       allQuestions: state.allQuestions,
+      savedExams: state.savedExams,
       userStats: state.userStats,
       domains: EXAM_DOMAINS,
       isDemoMode: Boolean(getIsDemoMode()),
@@ -91,6 +93,9 @@ export function createStudyController({
     };
     store.setState({ currentStudy: nextStudy }, 'study/switch-subview');
     syncSubViewDOM();
+    if (typeof onStudyViewChanged === 'function') {
+      onStudyViewChanged();
+    }
   }
 
   function initStudyMode({
@@ -128,6 +133,9 @@ export function createStudyController({
       activeView: 'PRACTICE',
     });
     syncStudyDOM();
+    if (typeof onStudyViewChanged === 'function') {
+      onStudyViewChanged();
+    }
     return true;
   }
 
@@ -136,6 +144,9 @@ export function createStudyController({
     const selectedCategory = catSelect ? catSelect.value : 'ALL';
     initStudyMode({ selectedCategory, mistakesOnly: false });
     syncStudyDOM();
+    if (typeof onStudyViewChanged === 'function') {
+      onStudyViewChanged();
+    }
   }
 
   function toggleStudyMistakesOnly() {
@@ -146,6 +157,9 @@ export function createStudyController({
       mistakesOnly: nextMistakesOnly,
     });
     syncStudyDOM();
+    if (typeof onStudyViewChanged === 'function') {
+      onStudyViewChanged();
+    }
   }
 
   function answerStudyQuestion(selectedOptIdx) {
@@ -249,6 +263,9 @@ export function createStudyController({
       activeView: 'PRACTICE',
     });
     syncStudyDOM();
+    if (typeof onStudyViewChanged === 'function') {
+      onStudyViewChanged();
+    }
   }
 
   return {

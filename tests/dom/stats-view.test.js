@@ -80,4 +80,59 @@ describe('app/js/features/stats/stats-view.js — Statistics Dashboard DOM Rende
     assert.equal(domainRows.length, 5);
     assert.ok(domainRows[0].textContent.includes('40%'));
   });
+
+  it('renders active-pool counts, quarantined saved count, and legacy untracked note only when applicable', () => {
+    const window = new Window();
+    const document = window.document;
+    document.body.innerHTML = `
+      <div id="statPredictedScore"></div>
+      <div id="statPredictedCoverage"></div>
+      <div id="statAccuracyVal"></div>
+      <div id="statTotalAnswered"></div>
+      <div id="statMistakesActive"></div>
+      <div id="statExamsCompleted"></div>
+      <div id="domainStatsBars"></div>
+      <div id="categoryStatsBars"></div>
+      <h4 id="statsInsightTitle"></h4>
+      <p id="statsInsightDesc"></p>
+    `;
+
+    const d1Name = 'מודלים, גישות ושיטות הוראה והדרכה';
+    const d2Name = 'מנהיגות חינוכית';
+    renderStatsView({
+      document,
+      allQuestions: [
+        { id: 'q1', domain: d1Name },
+        { id: 'q2', domain: d1Name },
+        { id: 'q3', domain: d1Name },
+        { id: 'q4', domain: d2Name },
+      ],
+      savedExams: [{ id: 's1', questionIds: ['q3'] }],
+      userStats: {
+        totalAnswered: 14,
+        totalCorrect: 11,
+        examsCompleted: 1,
+        categoryStats: {},
+        domainStats: {
+          [d1Name]: { correct: 9, total: 12 },
+          [d2Name]: { correct: 2, total: 2 },
+        },
+        questionAttempts: { q1: 1, q4: 2 },
+      },
+    });
+
+    const d1Row = document.querySelector('#domainStatsBars .domain-bar-item[data-domain-id="D1"]');
+    const d2Row = document.querySelector('#domainStatsBars .domain-bar-item[data-domain-id="D2"]');
+
+    assert.ok(d1Row.textContent.includes('2 שאלות לתרגול'));
+    assert.ok(d1Row.textContent.includes('+1 שמורות במבחן'));
+    assert.ok(d1Row.textContent.includes('דיוק מצטבר: 9/12 תשובות'));
+    assert.ok(d1Row.querySelector('.stats-legacy-note'), 'Expected legacy note on D1');
+
+    assert.equal(
+      d2Row.querySelector('.stats-legacy-note'),
+      null,
+      'Must omit legacy note when trackedAttemptsSum >= total'
+    );
+  });
 });

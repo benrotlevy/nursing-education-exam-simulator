@@ -6,6 +6,7 @@
  */
 
 import { CATEGORIES, EXAM_DOMAINS } from '../config.js';
+import { getActiveQuestionPool } from './question-pool.js';
 import { getQuestionAttemptCount } from './shuffle.js';
 
 function getProgressBarColor(total, pct) {
@@ -21,6 +22,7 @@ function getProgressBarColor(total, pct) {
  */
 export function computeDomainReadiness({
   allQuestions = [],
+  savedExams = [],
   domains = EXAM_DOMAINS,
   userStats = {},
 } = {}) {
@@ -30,6 +32,11 @@ export function computeDomainReadiness({
   let priorityWeakestDomain = null;
   let highestExpectedLoss = -1;
 
+  const activeQuestions =
+    Array.isArray(savedExams) && savedExams.length > 0
+      ? getActiveQuestionPool(allQuestions, savedExams)
+      : allQuestions;
+
   const domainBreakdown = domains.map((dom) => {
     const domData = userStats?.domainStats?.[dom.name] || { correct: 0, total: 0 };
     const correct = Number(domData.correct) || 0;
@@ -37,12 +44,21 @@ export function computeDomainReadiness({
     const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
     const accuracyRatio = total > 0 ? correct / total : 0;
     const weight = Number(dom.weight) || 0;
-    const totalInDb = allQuestions.filter((q) => q.domain === dom.name).length;
-    const uniquePracticed = allQuestions.filter(
-      (q) => q.domain === dom.name && getQuestionAttemptCount(q.id, userStats?.questionAttempts) > 0
+    const domAll = allQuestions.filter((q) => q.domain === dom.name);
+    const domActive = activeQuestions.filter((q) => q.domain === dom.name);
+    const totalInDb = domAll.length;
+    const activeTotal = domActive.length;
+    const quarantinedCount = Math.max(0, totalInDb - activeTotal);
+    const uniquePracticed = domActive.filter(
+      (q) => getQuestionAttemptCount(q.id, userStats?.questionAttempts) > 0
     ).length;
-    const unansweredInDb = Math.max(0, totalInDb - uniquePracticed);
-    const coveragePct = totalInDb > 0 ? Math.round((uniquePracticed / totalInDb) * 100) : 0;
+    const unansweredInDb = Math.max(0, activeTotal - uniquePracticed);
+    const coveragePct = activeTotal > 0 ? Math.round((uniquePracticed / activeTotal) * 100) : 0;
+    const trackedAttemptsSum = domAll.reduce(
+      (sum, q) => sum + getQuestionAttemptCount(q.id, userStats?.questionAttempts),
+      0
+    );
+    const hasUntrackedLegacyAnswers = total > trackedAttemptsSum;
 
     const expectedPointsEarned = total > 0 ? Math.round(weight * accuracyRatio * 10) / 10 : 0;
     const rawLoss = total > 0 ? weight * (1 - accuracyRatio) : 0;
@@ -85,9 +101,13 @@ export function computeDomainReadiness({
       total,
       pct,
       totalInDb,
+      activeTotal,
+      quarantinedCount,
       uniquePracticed,
       unansweredInDb,
       coveragePct,
+      trackedAttemptsSum,
+      hasUntrackedLegacyAnswers,
       expectedPointsEarned,
       expectedPointsLost,
       barColor: getProgressBarColor(total, pct),
@@ -147,6 +167,7 @@ export function findPriorityWeakestDomain(domains = EXAM_DOMAINS, userStats = {}
  */
 export function computeDashboardStats({
   allQuestions = [],
+  savedExams = [],
   categories = CATEGORIES,
   domains = EXAM_DOMAINS,
   userStats = {},
@@ -186,6 +207,7 @@ export function computeDashboardStats({
 
   const domainReadiness = computeDomainReadiness({
     allQuestions,
+    savedExams,
     domains,
     userStats,
   });
@@ -251,9 +273,15 @@ export function findWeakestCategory(categories = CATEGORIES, userStats = {}) {
  */
 export function computeLearningMapProgress({
   allQuestions = [],
+  savedExams = [],
   domains = EXAM_DOMAINS,
   userStats = {},
 } = {}) {
+  const activeQuestions =
+    Array.isArray(savedExams) && savedExams.length > 0
+      ? getActiveQuestionPool(allQuestions, savedExams)
+      : allQuestions;
+
   return [...domains]
     .sort((a, b) => (a.order || 0) - (b.order || 0))
     .map((dom) => {
@@ -262,14 +290,17 @@ export function computeLearningMapProgress({
       const domainCorrect = Number(dData.correct) || 0;
       const domainAccuracy =
         domainAnswered > 0 ? Math.round((domainCorrect / domainAnswered) * 100) : 0;
-      const domainTotalInDb = allQuestions.filter((q) => q.domain === dom.name).length;
-      const domainUniquePracticed = allQuestions.filter(
-        (q) =>
-          q.domain === dom.name && getQuestionAttemptCount(q.id, userStats?.questionAttempts) > 0
+      const domAll = allQuestions.filter((q) => q.domain === dom.name);
+      const domActive = activeQuestions.filter((q) => q.domain === dom.name);
+      const domainTotalInDb = domAll.length;
+      const domainActiveTotal = domActive.length;
+      const domainQuarantinedCount = Math.max(0, domainTotalInDb - domainActiveTotal);
+      const domainUniquePracticed = domActive.filter(
+        (q) => getQuestionAttemptCount(q.id, userStats?.questionAttempts) > 0
       ).length;
-      const domainUnansweredInDb = Math.max(0, domainTotalInDb - domainUniquePracticed);
+      const domainUnansweredInDb = Math.max(0, domainActiveTotal - domainUniquePracticed);
       const domainCoveragePct =
-        domainTotalInDb > 0 ? Math.round((domainUniquePracticed / domainTotalInDb) * 100) : 0;
+        domainActiveTotal > 0 ? Math.round((domainUniquePracticed / domainActiveTotal) * 100) : 0;
 
       const clusters = [...(dom.clusters || [])]
         .sort((a, b) => (a.priorityOrder || 99) - (b.priorityOrder || 99))
@@ -278,15 +309,26 @@ export function computeLearningMapProgress({
           const correct = Number(cData.correct) || 0;
           const total = Number(cData.total) || 0;
           const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
-          const clusterQuestions = allQuestions.filter(
+          const clusterAll = allQuestions.filter(
             (q) => q.domain === dom.name && q.cluster === cl.name
           );
-          const totalInDb = clusterQuestions.length;
-          const uniquePracticed = clusterQuestions.filter(
+          const clusterActive = activeQuestions.filter(
+            (q) => q.domain === dom.name && q.cluster === cl.name
+          );
+          const totalInDb = clusterAll.length;
+          const activeTotal = clusterActive.length;
+          const quarantinedCount = Math.max(0, totalInDb - activeTotal);
+          const uniquePracticed = clusterActive.filter(
             (q) => getQuestionAttemptCount(q.id, userStats?.questionAttempts) > 0
           ).length;
-          const unansweredInDb = Math.max(0, totalInDb - uniquePracticed);
-          const coveragePct = totalInDb > 0 ? Math.round((uniquePracticed / totalInDb) * 100) : 0;
+          const unansweredInDb = Math.max(0, activeTotal - uniquePracticed);
+          const coveragePct =
+            activeTotal > 0 ? Math.round((uniquePracticed / activeTotal) * 100) : 0;
+          const trackedAttemptsSum = clusterAll.reduce(
+            (sum, q) => sum + getQuestionAttemptCount(q.id, userStats?.questionAttempts),
+            0
+          );
+          const hasUntrackedLegacyAnswers = total > trackedAttemptsSum;
 
           return {
             ...cl,
@@ -294,9 +336,13 @@ export function computeLearningMapProgress({
             total,
             pct,
             totalInDb,
+            activeTotal,
+            quarantinedCount,
             uniquePracticed,
             unansweredInDb,
             coveragePct,
+            trackedAttemptsSum,
+            hasUntrackedLegacyAnswers,
             barColor: getProgressBarColor(total, pct),
           };
         });
@@ -307,6 +353,8 @@ export function computeLearningMapProgress({
         domainCorrect,
         domainAccuracy,
         domainTotalInDb,
+        domainActiveTotal,
+        domainQuarantinedCount,
         domainUniquePracticed,
         domainUnansweredInDb,
         domainCoveragePct,

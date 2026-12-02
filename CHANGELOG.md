@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.8.3] - 2026-12-02
+
+### Improved
+
+- **Active-Pool Consistent Section Counts, Coverage vs. Accuracy Clarity & Mobile UX Polish**:
+  - **Unified Active-Pool Counts ([`app/js/domain/stats.js`](app/js/domain/stats.js), [`learning-map-view.js`](app/js/features/study/learning-map-view.js), [`stats-view.js`](app/js/features/stats/stats-view.js))**: Scoped domain & cluster section counts on both the Guided Learning Map and Statistics dashboard strictly to the active practice pool (excluding questions quarantined inside Saved Exams) so every cluster card matches Study Mode's question count 1-to-1, while displaying `(+N שמורות במבחן)` whenever saved exams lock additional items.
+  - **Plain-Language Separation of Coverage vs. Cumulative Accuracy**: Separated unique question coverage (`N שאלות לתרגול` / `כוסו X/N שאלות שונות`) onto its own clear row above cumulative accuracy (`דיוק מצטבר: C/T תשובות`), and added an automatic info note (`ℹ️ מעקב "שאלות שונות" החל מהעדכון האחרון; תשובות עבר נכללות בדיוק המצטבר.`) only when historical `total` answers exceed post-`v2.8.0` per-question attempts.
+  - **Study Filter Counts, Full-Width Mobile Select & Live Status Pill ([`study-view.js`](app/js/features/study/study-view.js), [`study.css`](app/styles/features/study.css), [`router.js`](app/js/core/router.js), [`study-controller.js`](app/js/features/study/study-controller.js))**: Added active question counts to every domain, cluster, and category option in `#studyCategoryFilter`, stacked `.study-filters` vertically on viewports `<= 640px` so cluster names never truncate, synced `#mobileSectionText` immediately on Learning Map and cluster switches, and bumped [`app/sw.js`](app/sw.js) cache to `nursing-exam-sim-v2.8.3`.
+
+---
+
 ## [2.8.2] - 2026-12-02
 
 ### Fixed

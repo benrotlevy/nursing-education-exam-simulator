@@ -125,12 +125,23 @@
 
 .domain-bar-meta {
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
   font-size: 0.82rem;
   color: var(--text-muted);
   margin-top: 6px;
+}
+
+.domain-meta-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+.stats-legacy-note {
+  font-size: 0.74rem;
+  color: #64748b;
 }
 
 .legacy-categories-accordion {

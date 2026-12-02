@@ -96,4 +96,68 @@ describe('app/js/domain/stats.js — Accuracy, Category Breakdown & Weakest Cate
     assert.deepEqual(createResetStatsPayload().userStats.questionAttempts, {});
     assert.equal(createResetStatsPayload().userStats.clusterStats !== undefined, true);
   });
+
+  it('excludes savedExams quarantined questions from active domain/cluster section counts and flags untracked legacy answers', () => {
+    const dom1 = EXAM_DOMAINS[0];
+    const cl1 = dom1.clusters[0];
+    const allQuestions = [
+      { id: 'q_a', domain: dom1.name, cluster: cl1.name },
+      { id: 'q_b', domain: dom1.name, cluster: cl1.name },
+      { id: 'q_q1', domain: dom1.name, cluster: cl1.name },
+      { id: 'q_q2', domain: dom1.name, cluster: cl1.name },
+    ];
+    const savedExams = [{ id: 'saved_1', questionIds: ['q_q1', 'q_q2'] }];
+    const userStats = {
+      domainStats: { [dom1.name]: { correct: 10, total: 12 } },
+      clusterStats: { [cl1.id]: { correct: 10, total: 12 } },
+      questionAttempts: { q_a: 2, q_q1: 1 },
+    };
+
+    const readiness = computeDomainReadiness({
+      allQuestions,
+      savedExams,
+      domains: EXAM_DOMAINS,
+      userStats,
+    });
+    assert.equal(readiness.domainBreakdown[0].totalInDb, 4);
+    assert.equal(readiness.domainBreakdown[0].activeTotal, 2);
+    assert.equal(readiness.domainBreakdown[0].quarantinedCount, 2);
+    assert.equal(readiness.domainBreakdown[0].uniquePracticed, 1);
+    assert.equal(readiness.domainBreakdown[0].unansweredInDb, 1);
+    assert.equal(readiness.domainBreakdown[0].hasUntrackedLegacyAnswers, true);
+
+    const roadmap = computeLearningMapProgress({
+      allQuestions,
+      savedExams,
+      domains: EXAM_DOMAINS,
+      userStats,
+    });
+    const d1 = roadmap[0];
+    assert.equal(d1.domainTotalInDb, 4);
+    assert.equal(d1.domainActiveTotal, 2);
+    assert.equal(d1.domainQuarantinedCount, 2);
+    assert.equal(d1.domainUniquePracticed, 1);
+    assert.equal(d1.domainUnansweredInDb, 1);
+
+    const c1 = d1.clusters[0];
+    assert.equal(c1.totalInDb, 4);
+    assert.equal(c1.activeTotal, 2);
+    assert.equal(c1.quarantinedCount, 2);
+    assert.equal(c1.uniquePracticed, 1);
+    assert.equal(c1.unansweredInDb, 1);
+    assert.equal(c1.hasUntrackedLegacyAnswers, true);
+
+    const matchingStats = {
+      domainStats: { [dom1.name]: { correct: 2, total: 3 } },
+      clusterStats: { [cl1.id]: { correct: 2, total: 3 } },
+      questionAttempts: { q_a: 2, q_q1: 1 },
+    };
+    const exactRoadmap = computeLearningMapProgress({
+      allQuestions,
+      savedExams,
+      domains: EXAM_DOMAINS,
+      userStats: matchingStats,
+    });
+    assert.equal(exactRoadmap[0].clusters[0].hasUntrackedLegacyAnswers, false);
+  });
 });

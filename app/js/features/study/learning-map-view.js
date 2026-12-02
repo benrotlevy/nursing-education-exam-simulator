@@ -18,6 +18,7 @@ const PRIORITY_LABELS = Object.freeze({
 export function renderLearningMapView({
   document = globalThis.document,
   allQuestions = [],
+  savedExams = [],
   userStats = {},
   domains = EXAM_DOMAINS,
   isDemoMode = false,
@@ -27,6 +28,7 @@ export function renderLearningMapView({
 
   const roadmap = computeLearningMapProgress({
     allQuestions,
+    savedExams,
     domains,
     userStats,
   });
@@ -71,6 +73,11 @@ export function renderLearningMapView({
             `
             : '';
 
+          const avail = cl.activeTotal ?? cl.totalInDb;
+          const quarantined = cl.quarantinedCount || 0;
+          const practiced = cl.uniquePracticed ?? 0;
+          const unseen = cl.unansweredInDb ?? Math.max(0, avail - practiced);
+
           return `
             <article class="lmap-cluster-card cluster-${escapeHTML(cl.color || 'blue')}" data-cluster-id="${escapeHTML(cl.id)}">
               <div class="lmap-cluster-header">
@@ -86,8 +93,14 @@ export function renderLearningMapView({
               </div>
 
               <div class="lmap-cluster-meta">
-                <span>כוסו <bdi dir="ltr">${cl.uniquePracticed ?? 0}/${cl.totalInDb}</bdi> (${(cl.unansweredInDb ?? cl.totalInDb) > 0 ? `${cl.unansweredInDb ?? cl.totalInDb} חדשות` : 'הושלם ✓'})</span>
-                <span>דיוק: <bdi dir="ltr">${cl.correct}/${cl.total}</bdi></span>
+                <div class="lmap-meta-row">
+                  <span><strong>${avail}</strong> שאלות לתרגול${quarantined > 0 ? ` <span class="lmap-quarantine-note">(+${quarantined} שמורות במבחן)</span>` : ''}</span>
+                  <span>כוסו <bdi dir="ltr">${practiced}/${avail}</bdi> שאלות שונות (${unseen > 0 ? `${unseen} חדשות` : 'הושלם ✓'})</span>
+                </div>
+                <div class="lmap-meta-row">
+                  <span>${cl.total > 0 ? `דיוק מצטבר: <bdi dir="ltr">${cl.correct}/${cl.total}</bdi> תשובות` : 'דיוק מצטבר: טרם נרשמו תשובות'}</span>
+                </div>
+                ${cl.hasUntrackedLegacyAnswers ? '<div class="lmap-legacy-note">ℹ️ מעקב "שאלות שונות" החל מהעדכון האחרון; תשובות עבר נכללות בדיוק המצטבר.</div>' : ''}
               </div>
 
               <ul class="lmap-topics-list">
@@ -120,8 +133,10 @@ export function renderLearningMapView({
         .join('');
 
       const domainPctLabel = dom.domainAnswered > 0 ? `${dom.domainAccuracy}%` : 'טרם נבחן';
+      const domainAvail = dom.domainActiveTotal ?? dom.domainTotalInDb;
+      const domainQuarantined = dom.domainQuarantinedCount || 0;
       const domainUniqueCount = dom.domainUniquePracticed ?? 0;
-      const domainUnseenCount = dom.domainUnansweredInDb ?? dom.domainTotalInDb;
+      const domainUnseenCount = dom.domainUnansweredInDb ?? domainAvail;
       const isOpen = idx === 0 ? ' open' : '';
 
       return `
@@ -131,7 +146,7 @@ export function renderLearningMapView({
               <span class="lmap-domain-order">${dom.order}</span>
               <div>
                 <div class="lmap-domain-title">${escapeHTML(dom.name)}</div>
-                <div class="lmap-domain-sub">${dom.clusters.length} מקבצים &bull; כוסו <bdi dir="ltr">${domainUniqueCount}/${dom.domainTotalInDb}</bdi> (${domainUnseenCount} חדשות) &bull; ${domainPctLabel}</div>
+                <div class="lmap-domain-sub">${dom.clusters.length} מקבצים &bull; ${domainAvail} שאלות לתרגול${domainQuarantined > 0 ? ` (+${domainQuarantined} שמורות)` : ''} &bull; כוסו <bdi dir="ltr">${domainUniqueCount}/${domainAvail}</bdi> (${domainUnseenCount} חדשות) &bull; ${domainPctLabel}</div>
               </div>
             </div>
             <div class="lmap-domain-right">

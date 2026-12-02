@@ -61,7 +61,9 @@ export function createRouter({
       }
     } else if (activeTab === 'study') {
       tagEl.classList.add('tag-study');
-      if (state.currentStudy?.mistakesOnly) {
+      if (state.currentStudy?.activeView === 'MAP') {
+        textEl.textContent = '🗺️ מצב למידה: מפת למידה (מקבצים ומושגים)';
+      } else if (state.currentStudy?.mistakesOnly) {
         textEl.textContent = `💡 מצב למידה: תרגול טעויות (${state.mistakes?.size || 0})`;
       } else {
         textEl.textContent = '💡 מצב למידה: משוב מיידי והסברים';

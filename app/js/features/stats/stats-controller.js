@@ -29,6 +29,7 @@ export function createStatsController({
       userStats: state.userStats,
       mistakes: state.mistakes,
       allQuestions: state.allQuestions,
+      savedExams: state.savedExams,
       categories: state.categories,
       domains: EXAM_DOMAINS,
       isDemoMode: Boolean(getIsDemoMode()),

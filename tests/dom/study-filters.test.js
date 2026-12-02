@@ -218,4 +218,60 @@ describe('tests/dom/study-filters.test.js — Study Filter Dynamic Re-indexing &
       .replace(/\s+/g, ' ');
     assert.match(cleanCounterText, /שאלה\s+1\s+מתוך\s+2/);
   });
+
+  it('displays active question counts in #studyCategoryFilter and refreshes #mobileSectionText when switching subviews', () => {
+    const questions = [
+      {
+        id: 'q_d1_1',
+        category: 'אתיקה, חוק ובטיחות המטופל',
+        domain: 'מודלים, גישות ושיטות הוראה והדרכה',
+        cluster: 'תיאוריות וגישות ללמידה',
+        source: 'מבחן 2023',
+        question: 'שאלה 1',
+        options: ['א', 'ב', 'ג', 'ד'],
+        correctIndex: 0,
+        detailedExplanation: 'הסבר',
+      },
+      {
+        id: 'q_d1_2',
+        category: 'אתיקה, חוק ובטיחות המטופל',
+        domain: 'מודלים, גישות ושיטות הוראה והדרכה',
+        cluster: 'תיאוריות וגישות ללמידה',
+        source: 'מבחן 2023',
+        question: 'שאלה 2',
+        options: ['א', 'ב', 'ג', 'ד'],
+        correctIndex: 1,
+        detailedExplanation: 'הסבר',
+      },
+    ];
+    const { document, app } = setupStudyDOMEnv(questions);
+
+    const catSelect = document.getElementById('studyCategoryFilter');
+    const allOpt = catSelect.querySelector('option[value="ALL"]');
+    const clusterOpt = catSelect.querySelector('option[value="cluster:D1_C1"]');
+    assert.ok(allOpt.textContent.includes('(2 שאלות)'));
+    assert.ok(clusterOpt.textContent.includes('(2 שאלות)'));
+
+    // Toggle mistakes-only -> mobile indicator switches to mistakes mode
+    app.store.setState({ mistakes: new Set(['q_d1_1']) });
+    document.getElementById('btnStudyMistakesOnly').click();
+    assert.ok(
+      document.getElementById('mobileSectionText').textContent.includes('תרגול טעויות'),
+      'Expected mistakes label while in mistakes-only mode'
+    );
+
+    // Switch to Learning Map -> mobile indicator must immediately clear stale mistakes text
+    document.getElementById('btnStudySubMap').click();
+    assert.ok(
+      document.getElementById('mobileSectionText').textContent.includes('מפת למידה'),
+      'Expected Learning Map label after switching subview'
+    );
+
+    // Practice cluster directly -> mobile indicator returns to regular practice label
+    app.studyController.practiceCluster('D1_C1');
+    assert.equal(
+      document.getElementById('mobileSectionText').textContent,
+      '💡 מצב למידה: משוב מיידי והסברים'
+    );
+  });
 });
