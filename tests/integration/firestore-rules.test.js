@@ -816,9 +816,9 @@ describe('firestore.rules — Automated Security Rules Logic Verification (SEC-0
     it('permits optional userStats.domainStats map up to 20 keys and rejects invalid types or > 20 keys', () => {
       const withDomainStats = createValidUserDoc({
         userStats: {
-          totalAnswered: 10,
-          totalCorrect: 8,
-          examsCompleted: 1,
+          totalAnswered: 42,
+          totalCorrect: 36,
+          examsCompleted: 3,
           categoryStats: {},
           domainStats: {
             'מודלים, גישות ושיטות הוראה והדרכה': { correct: 4, total: 5 },
@@ -896,9 +896,9 @@ describe('firestore.rules — Automated Security Rules Logic Verification (SEC-0
     it('permits optional userStats.clusterStats map up to 40 keys and rejects invalid types or > 40 keys', () => {
       const withClusterStats = createValidUserDoc({
         userStats: {
-          totalAnswered: 5,
-          totalCorrect: 4,
-          examsCompleted: 0,
+          totalAnswered: 42,
+          totalCorrect: 36,
+          examsCompleted: 3,
           categoryStats: {},
           domainStats: {},
           clusterStats: { D1_C1: { correct: 4, total: 5 } },
@@ -974,9 +974,9 @@ describe('firestore.rules — Automated Security Rules Logic Verification (SEC-0
     it('permits optional userStats.questionAttempts map up to 2000 keys and rejects invalid types or > 2000 keys', () => {
       const withAttempts = createValidUserDoc({
         userStats: {
-          totalAnswered: 5,
-          totalCorrect: 4,
-          examsCompleted: 0,
+          totalAnswered: 42,
+          totalCorrect: 36,
+          examsCompleted: 3,
           categoryStats: {},
           domainStats: {},
           clusterStats: {},
@@ -1596,6 +1596,216 @@ describe('firestore.rules — Automated Security Rules Logic Verification (SEC-0
         }),
         false,
         'Non-admin must NOT alter contact config'
+      );
+    });
+  });
+
+  describe('Invariant: Monotonic Progress Protection & Explicit Reset Guard', () => {
+    const aliceAuth = {
+      uid: 'alice',
+      token: { email: 'alice@hospital.org.il', email_verified: true },
+    };
+
+    function createMonotonicBaseDoc(statsOverrides = {}) {
+      return createValidUserDoc({
+        userStats: {
+          totalAnswered: 50,
+          totalCorrect: 40,
+          examsCompleted: 2,
+          categoryStats: { 'אתיקה, חוק ובטיחות המטופל': { correct: 10, total: 12 } },
+          questionAttempts: { q_001: 2, q_065: 1 },
+          lastResetAt: 1710000000000,
+          ...statsOverrides,
+        },
+      });
+    }
+
+    it('rejects non-reset updates that decrease totalAnswered, totalCorrect, examsCompleted, or questionAttempts size', () => {
+      const existing = createMonotonicBaseDoc();
+
+      assert.equal(
+        evaluate({
+          request: {
+            auth: aliceAuth,
+            resource: { data: createMonotonicBaseDoc({ totalAnswered: 49 }) },
+          },
+          resource: { data: existing },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        false,
+        'Must reject decreased totalAnswered without advancing lastResetAt'
+      );
+
+      assert.equal(
+        evaluate({
+          request: {
+            auth: aliceAuth,
+            resource: { data: createMonotonicBaseDoc({ totalCorrect: 39 }) },
+          },
+          resource: { data: existing },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        false,
+        'Must reject decreased totalCorrect without advancing lastResetAt'
+      );
+
+      assert.equal(
+        evaluate({
+          request: {
+            auth: aliceAuth,
+            resource: { data: createMonotonicBaseDoc({ examsCompleted: 1 }) },
+          },
+          resource: { data: existing },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        false,
+        'Must reject decreased examsCompleted without advancing lastResetAt'
+      );
+
+      assert.equal(
+        evaluate({
+          request: {
+            auth: aliceAuth,
+            resource: { data: createMonotonicBaseDoc({ questionAttempts: { q_001: 2 } }) },
+          },
+          resource: { data: existing },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        false,
+        'Must reject shrinking questionAttempts size without advancing lastResetAt'
+      );
+    });
+
+    it('rejects fake resets where lastResetAt is unchanged or smaller', () => {
+      const existing = createMonotonicBaseDoc();
+
+      assert.equal(
+        evaluate({
+          request: {
+            auth: aliceAuth,
+            resource: {
+              data: createMonotonicBaseDoc({
+                totalAnswered: 0,
+                totalCorrect: 0,
+                examsCompleted: 0,
+                questionAttempts: {},
+                lastResetAt: 1710000000000,
+              }),
+            },
+          },
+          resource: { data: existing },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        false,
+        'Unchanged lastResetAt cannot bypass monotonic progress protection'
+      );
+
+      assert.equal(
+        evaluate({
+          request: {
+            auth: aliceAuth,
+            resource: {
+              data: createMonotonicBaseDoc({
+                totalAnswered: 0,
+                totalCorrect: 0,
+                examsCompleted: 0,
+                questionAttempts: {},
+                lastResetAt: 1700000000000,
+              }),
+            },
+          },
+          resource: { data: existing },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        false,
+        'Smaller lastResetAt cannot bypass monotonic progress protection'
+      );
+    });
+
+    it('permits equal or growing counters and permits explicit resets with strictly greater lastResetAt', () => {
+      const existing = createMonotonicBaseDoc();
+
+      assert.equal(
+        evaluate({
+          request: {
+            auth: aliceAuth,
+            resource: {
+              data: createMonotonicBaseDoc({
+                totalAnswered: 51,
+                totalCorrect: 41,
+                examsCompleted: 2,
+                questionAttempts: { q_001: 2, q_065: 1, q_147: 1 },
+              }),
+            },
+          },
+          resource: { data: existing },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        true,
+        'Monotonic non-decreasing progress update must be permitted'
+      );
+
+      assert.equal(
+        evaluate({
+          request: {
+            auth: aliceAuth,
+            resource: {
+              data: createMonotonicBaseDoc({
+                totalAnswered: 0,
+                totalCorrect: 0,
+                examsCompleted: 0,
+                categoryStats: {},
+                questionAttempts: {},
+                lastResetAt: 1710000005000,
+              }),
+            },
+          },
+          resource: { data: existing },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        true,
+        'Explicit stats reset with strictly greater lastResetAt must be permitted'
+      );
+
+      const legacyWithoutLastResetAt = createValidUserDoc({
+        userStats: {
+          totalAnswered: 30,
+          totalCorrect: 25,
+          examsCompleted: 1,
+          categoryStats: {},
+        },
+      });
+      assert.equal(
+        evaluate({
+          request: {
+            auth: aliceAuth,
+            resource: {
+              data: createValidUserDoc({
+                userStats: {
+                  totalAnswered: 0,
+                  totalCorrect: 0,
+                  examsCompleted: 0,
+                  categoryStats: {},
+                  questionAttempts: {},
+                  lastResetAt: 1710000005000,
+                },
+              }),
+            },
+          },
+          resource: { data: legacyWithoutLastResetAt },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        true,
+        'Explicit stats reset from legacy document without lastResetAt must be permitted when lastResetAt > 0'
       );
     });
   });

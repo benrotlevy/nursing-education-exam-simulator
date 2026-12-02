@@ -878,5 +878,139 @@ describe('app/js/services/cloud-sync.js — Cloud Sync Resilience, Debouncing & 
         true
       );
     });
+
+    it('blocks cloud pushes until initial Firestore hydration succeeds (prevents fresh device overwrite on getDoc failure)', async () => {
+      const localStorage = createMemoryStorage();
+      const sessionStorage = createMemoryStorage();
+      const store = createStore(createInitialState());
+      const storage = createStorageAdapter({ localStorage, sessionStorage });
+      const clock = createFakeClock();
+      const listeners = new Map();
+      const fakeWindow = {
+        addEventListener: (event, handler) => listeners.set(event, handler),
+      };
+
+      const cloudDoc = {
+        schemaVersion: 2,
+        mistakes: ['q_cloud_mistake'],
+        mistakeTimestamps: { q_cloud_mistake: { updatedAt: 2000, removed: false } },
+        userStats: {
+          totalAnswered: 120,
+          totalCorrect: 100,
+          examsCompleted: 3,
+          lastResetAt: 0,
+          categoryStats: { 'אתיקה, חוק ובטיחות המטופל': { correct: 30, total: 35 } },
+          domainStats: {},
+          clusterStats: {},
+          questionAttempts: { q_001: 4 },
+        },
+        savedExams: [],
+      };
+
+      const fakeSdk = createFakeFirebaseSdk({ initialDocData: cloudDoc });
+      let getDocCalls = 0;
+      let shouldFailGetDoc = true;
+      fakeSdk.getDoc = async () => {
+        getDocCalls += 1;
+        if (shouldFailGetDoc) {
+          const err = new Error('Simulated getDoc timeout');
+          err.code = 'unavailable';
+          throw err;
+        }
+        return {
+          exists: () => true,
+          data: () => cloudDoc,
+        };
+      };
+
+      const cloudSync = createCloudSyncService({
+        firebaseSdk: fakeSdk,
+        store,
+        storage,
+        debounceMs: 10,
+        setTimeoutFn: clock.setTimeoutFn,
+        clearTimeoutFn: clock.clearTimeoutFn,
+        window: fakeWindow,
+      });
+
+      await cloudSync.init();
+      await cloudSync.signIn();
+
+      assert.equal(cloudSync.isHydrated(), false, 'Must remain unhydrated after failed getDoc');
+      assert.equal(fakeSdk.getSetDocCalls().length, 0, 'Must perform zero pushes while unhydrated');
+
+      // Fresh device answers 1 question locally while unhydrated
+      store.setState({
+        userStats: {
+          ...store.getState().userStats,
+          totalAnswered: 1,
+          totalCorrect: 1,
+          questionAttempts: { q_002: 1 },
+        },
+      });
+      cloudSync.schedulePush();
+      const immediatePushOk = await cloudSync.pushNow();
+      await clock.advanceTimers(50);
+
+      assert.equal(
+        immediatePushOk,
+        false,
+        'pushNow must refuse to overwrite cloud before hydration'
+      );
+      assert.equal(cloudSync.hasPendingPush(), true, 'Must remember queued push until hydrated');
+      assert.equal(fakeSdk.getSetDocCalls().length, 0, 'Still zero setDoc calls while unhydrated');
+
+      // When onSnapshot delivers real cloud doc, hydrate + merge + flush queued local progress
+      fakeSdk.triggerSnapshot(cloudDoc);
+      assert.equal(cloudSync.isHydrated(), true, 'Snapshot delivery marks client hydrated');
+      assert.equal(store.getState().userStats.totalAnswered, 120);
+      assert.equal(store.getState().userStats.questionAttempts.q_001, 4);
+      assert.equal(store.getState().userStats.questionAttempts.q_002, 1);
+
+      await clock.advanceTimers(20);
+      const setDocCalls = fakeSdk.getSetDocCalls();
+      assert.equal(setDocCalls.length, 1, 'Flushes exactly once after hydration succeeds');
+      assert.equal(setDocCalls[0].data.userStats.totalAnswered, 120);
+      assert.equal(setDocCalls[0].data.userStats.questionAttempts.q_001, 4);
+      assert.equal(setDocCalls[0].data.userStats.questionAttempts.q_002, 1);
+
+      // Verify window "online" retries getDoc when unhydrated after reset/blip and resetCloudData clears nested maps cleanly
+      shouldFailGetDoc = false;
+      const beforeGetDoc = getDocCalls;
+      fakeSdk.triggerSnapshot(cloudDoc);
+      assert.equal(getDocCalls, beforeGetDoc);
+
+      await cloudSync.resetCloudData();
+      const resetCall = fakeSdk.getSetDocCalls().at(-1);
+      assert.equal(
+        resetCall.options,
+        undefined,
+        'resetCloudData must replace document without merge:true so nested maps are cleared'
+      );
+
+      // Also test online recovery from unhydrated state
+      cloudSync.unbindSession();
+      const store2 = createStore(createInitialState());
+      const sync2 = createCloudSyncService({
+        firebaseSdk: fakeSdk,
+        store: store2,
+        storage,
+        debounceMs: 10,
+        setTimeoutFn: clock.setTimeoutFn,
+        clearTimeoutFn: clock.clearTimeoutFn,
+        window: fakeWindow,
+      });
+      shouldFailGetDoc = true;
+      await sync2.init();
+      await sync2.signIn();
+      assert.equal(sync2.isHydrated(), false);
+
+      shouldFailGetDoc = false;
+      const onlineHandler = listeners.get('online');
+      assert.equal(typeof onlineHandler, 'function');
+      await onlineHandler();
+      assert.equal(sync2.isHydrated(), true);
+      assert.equal(store2.getState().userStats.totalAnswered, 120);
+    });
   });
 });

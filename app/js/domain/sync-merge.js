@@ -52,6 +52,49 @@ export function recordMistakeRemoval(
 }
 
 /**
+ * Safely infers minimum per-question attempt floors from existing `mistakes` and `mistakeTimestamps`
+ * so users upgrading from pre-v2.8.0 catalogs retain history of questions they previously missed
+ * or mastered (`removed: true`), strictly excluding pre-reset entries and reset tombstones.
+ *
+ * @param {Record<string, number>} questionAttempts
+ * @param {Set<string>|string[]} mistakes
+ * @param {Record<string, { updatedAt?: number, addedAt?: number, removed?: boolean }>} mistakeTimestamps
+ * @param {number} [lastResetAt=0]
+ * @returns {Record<string, number>}
+ */
+export function backfillQuestionAttemptsFromMistakes(
+  questionAttempts = {},
+  mistakes = [],
+  mistakeTimestamps = {},
+  lastResetAt = 0
+) {
+  const result = normalizeQuestionAttempts(questionAttempts);
+  const resetCutoff = Number(lastResetAt) || 0;
+  const timestamps =
+    mistakeTimestamps && typeof mistakeTimestamps === 'object' ? mistakeTimestamps : {};
+  const activeSet =
+    mistakes instanceof Set ? mistakes : new Set(Array.isArray(mistakes) ? mistakes : []);
+
+  for (const qId of activeSet) {
+    if (typeof qId !== 'string' || !qId) continue;
+    const meta = timestamps[qId];
+    const ts = meta && typeof meta === 'object' ? Number(meta.updatedAt ?? meta.addedAt) || 0 : 0;
+    if (resetCutoff > 0 && ts > 0 && ts <= resetCutoff) continue;
+    result[qId] = Math.max(result[qId] || 0, 1);
+  }
+
+  for (const [qId, entry] of Object.entries(timestamps)) {
+    if (typeof qId !== 'string' || !qId || !entry || typeof entry !== 'object') continue;
+    const ts = Number(entry.updatedAt ?? entry.addedAt) || 0;
+    if (resetCutoff > 0 && ts <= resetCutoff) continue;
+    const inferredFloor = entry.removed ? 2 : 1;
+    result[qId] = Math.max(result[qId] || 0, inferredFloor);
+  }
+
+  return result;
+}
+
+/**
  * Normalizes a Mistakes representation (Set/Array + optional timestamps map) into a
  * unified map `{ [qId]: { updatedAt: number, removed: boolean } }`.
  */
@@ -278,6 +321,13 @@ export function mergeCloudAndLocalProgress(local = {}, remote = {}) {
       questionAttempts: mergedQuestionAttempts,
     };
   }
+
+  mergedStats.questionAttempts = backfillQuestionAttemptsFromMistakes(
+    mergedStats.questionAttempts,
+    mergedMistakes,
+    mergedTimestamps,
+    mergedStats.lastResetAt
+  );
 
   // Reconcile savedExams respecting merged cross-device releasedSavedExams tombstones
   const localSaved = Array.isArray(local.savedExams) ? local.savedExams : [];

@@ -75,6 +75,15 @@ export function createCloudSyncService({
   let cloudSyncAuthorized = typeof resolveCloudAuthorization !== 'function';
   let activeAuthChangePromise = null;
   let activeAuthChangeUserUid = null;
+  let hasHydratedFromCloud = false;
+  let hydratedUid = null;
+  let pendingPushBeforeHydration = false;
+
+  function isHydratedForCurrentUser() {
+    return Boolean(
+      hasHydratedFromCloud && auth?.currentUser?.uid && hydratedUid === auth.currentUser.uid
+    );
+  }
 
   function isBrowserOffline() {
     const nav = navigator || window?.navigator;
@@ -108,8 +117,12 @@ export function createCloudSyncService({
     });
     window.addEventListener('online', () => {
       if (auth && auth.currentUser && cloudSyncAuthorized) {
-        updateSyncStatus('synced', 'cloud-sync/online');
-        schedulePush();
+        if (!isHydratedForCurrentUser()) {
+          hydrateUserDoc(auth.currentUser);
+        } else {
+          updateSyncStatus('synced', 'cloud-sync/online');
+          schedulePush();
+        }
       }
     });
   }
@@ -123,6 +136,9 @@ export function createCloudSyncService({
   }
 
   function unbindSession() {
+    hasHydratedFromCloud = false;
+    hydratedUid = null;
+    pendingPushBeforeHydration = false;
     if (pushDebounceTimer) {
       clearTimeoutFn(pushDebounceTimer);
       pushDebounceTimer = null;
@@ -190,6 +206,10 @@ export function createCloudSyncService({
       pushDebounceTimer = null;
     }
     if (!sdk || !auth || !auth.currentUser || !db || !store || !cloudSyncAuthorized) return false;
+    if (!isHydratedForCurrentUser()) {
+      pendingPushBeforeHydration = true;
+      return false;
+    }
     if (isBrowserOffline()) {
       updateSyncStatus('offline', 'cloud-sync/offline');
       return false;
@@ -236,6 +256,10 @@ export function createCloudSyncService({
 
   function schedulePush() {
     if (!sdk || !auth || !auth.currentUser || !cloudSyncAuthorized) return;
+    if (!isHydratedForCurrentUser()) {
+      pendingPushBeforeHydration = true;
+      return;
+    }
     if (pushDebounceTimer) {
       clearTimeoutFn(pushDebounceTimer);
     }
@@ -250,30 +274,26 @@ export function createCloudSyncService({
     try {
       const state = store ? store.getState() : {};
       const userDocRef = sdk.doc(db, 'users', auth.currentUser.uid);
-      await sdk.setDoc(
-        userDocRef,
-        {
-          schemaVersion: SCHEMA_VERSION,
-          email: auth.currentUser.email || '',
-          displayName: auth.currentUser.displayName || '',
-          mistakes: [],
-          mistakeTimestamps: state.mistakeTimestamps || {},
-          userStats: state.userStats || {
-            totalAnswered: 0,
-            totalCorrect: 0,
-            examsCompleted: 0,
-            categoryStats: {},
-            domainStats: {},
-            clusterStats: {},
-            questionAttempts: {},
-            lastResetAt: Date.now(),
-          },
-          savedExams: (state.savedExams || []).slice(0, 3),
-          releasedSavedExams: state.releasedSavedExams || {},
-          updatedAt: new Date().toISOString(),
+      await sdk.setDoc(userDocRef, {
+        schemaVersion: SCHEMA_VERSION,
+        email: auth.currentUser.email || '',
+        displayName: auth.currentUser.displayName || '',
+        mistakes: [],
+        mistakeTimestamps: state.mistakeTimestamps || {},
+        userStats: state.userStats || {
+          totalAnswered: 0,
+          totalCorrect: 0,
+          examsCompleted: 0,
+          categoryStats: {},
+          domainStats: {},
+          clusterStats: {},
+          questionAttempts: {},
+          lastResetAt: Date.now(),
         },
-        { merge: true }
-      );
+        savedExams: (state.savedExams || []).slice(0, 3),
+        releasedSavedExams: state.releasedSavedExams || {},
+        updatedAt: new Date().toISOString(),
+      });
       if (typeof onSyncFlash === 'function') {
         onSyncFlash();
       }
@@ -289,7 +309,43 @@ export function createCloudSyncService({
     }
   }
 
+  async function hydrateUserDoc(user) {
+    if (!user || !sdk || !db || !cloudSyncAuthorized) return false;
+    const userDocRef = sdk.doc(db, 'users', user.uid);
+    try {
+      const snap = await sdk.getDoc(userDocRef);
+      if (auth && auth.currentUser?.uid !== user.uid) {
+        return false;
+      }
+      if (snap && typeof snap.exists === 'function' && snap.exists()) {
+        applyRemotePayload(snap.data());
+      }
+      hasHydratedFromCloud = true;
+      hydratedUid = user.uid;
+      pendingPushBeforeHydration = false;
+      if (!isBrowserOffline()) {
+        updateSyncStatus('synced', 'cloud-sync/hydrated');
+      }
+      schedulePush();
+      return true;
+    } catch (err) {
+      hasHydratedFromCloud = false;
+      hydratedUid = null;
+      console.warn('Initial Firestore getDoc failed:', err);
+      updateSyncStatus(
+        isBrowserOffline() || err?.code === 'unavailable' ? 'offline' : 'error',
+        'cloud-sync/fetch-error'
+      );
+      return false;
+    }
+  }
+
   async function handleAuthUserChange(user) {
+    if (!user || hydratedUid !== user.uid) {
+      hasHydratedFromCloud = false;
+      hydratedUid = null;
+      pendingPushBeforeHydration = false;
+    }
     cloudSyncAuthorized = user ? typeof resolveCloudAuthorization !== 'function' : false;
     const initialSyncStatus = user
       ? cloudSyncAuthorized
@@ -362,21 +418,7 @@ export function createCloudSyncService({
 
     if (user && sdk && db && cloudSyncAuthorized) {
       const userDocRef = sdk.doc(db, 'users', user.uid);
-      try {
-        const snap = await sdk.getDoc(userDocRef);
-        if (snap && typeof snap.exists === 'function' && snap.exists()) {
-          applyRemotePayload(snap.data());
-          schedulePush();
-        } else {
-          schedulePush();
-        }
-      } catch (err) {
-        console.warn('Initial Firestore getDoc failed:', err);
-        updateSyncStatus(
-          isBrowserOffline() || err?.code === 'unavailable' ? 'offline' : 'error',
-          'cloud-sync/fetch-error'
-        );
-      }
+      await hydrateUserDoc(user);
 
       if (unsubscribeSnapshot) {
         unsubscribeSnapshot();
@@ -389,7 +431,14 @@ export function createCloudSyncService({
           if (!isBrowserOffline()) {
             updateSyncStatus('synced', 'cloud-sync/snapshot');
           }
+          const wasUnhydrated = !isHydratedForCurrentUser();
           applyRemotePayload(docSnap.data());
+          hasHydratedFromCloud = true;
+          hydratedUid = auth?.currentUser?.uid || user.uid;
+          if (wasUnhydrated && pendingPushBeforeHydration) {
+            pendingPushBeforeHydration = false;
+            schedulePush();
+          }
         },
         (err) => {
           console.warn('Snapshot listener error:', err);
@@ -563,7 +612,8 @@ export function createCloudSyncService({
     unbindSession,
     refreshAuthorization,
     isCloudSyncAuthorized: () => cloudSyncAuthorized,
-    hasPendingPush: () => Boolean(pushDebounceTimer),
+    isHydrated: () => isHydratedForCurrentUser(),
+    hasPendingPush: () => Boolean(pushDebounceTimer || pendingPushBeforeHydration),
     getAuthUser,
     getFirebaseContext,
     schedulePush,

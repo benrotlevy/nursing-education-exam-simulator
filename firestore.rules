@@ -218,6 +218,25 @@ service cloud.firestore {
            stats.lastResetAt >= 0));
     }
 
+    // Check whether userStats includes a strictly newer explicit reset timestamp
+    function isExplicitStatsReset(newStats, oldStats) {
+      return ('lastResetAt' in newStats) &&
+        ((!('lastResetAt' in oldStats) && newStats.lastResetAt > 0) ||
+         (('lastResetAt' in oldStats) && newStats.lastResetAt > oldStats.lastResetAt));
+    }
+
+    // Enforce monotonic userStats counters on update unless an explicit reset occurred
+    function isMonotonicUserStatsUpdate(newStats, oldStats) {
+      return isExplicitStatsReset(newStats, oldStats) || (
+        newStats.totalAnswered >= oldStats.totalAnswered &&
+        newStats.totalCorrect >= oldStats.totalCorrect &&
+        newStats.examsCompleted >= oldStats.examsCompleted &&
+        (!('questionAttempts' in oldStats) ||
+          ('questionAttempts' in newStats &&
+           newStats.questionAttempts.size() >= oldStats.questionAttempts.size()))
+      );
+    }
+
     // Validate updatedAt field (supports ISO-8601 string, epoch ms int, or Firestore timestamp)
     function isValidUpdatedAt(val) {
       return (val is string && val.size() >= 1 && val.size() <= 64) ||
@@ -478,7 +497,11 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if isOwner(userId) && isAuthorizedUser();
       allow create: if isOwner(userId) && isAuthorizedUser() && uidUnchanged() && isValidUserDocument(request.resource.data);
-      allow update: if isOwner(userId) && isAuthorizedUser() && uidNotModified() && isValidUserDocument(request.resource.data);
+      allow update: if isOwner(userId) && isAuthorizedUser() && uidNotModified() &&
+        isValidUserDocument(request.resource.data) &&
+        (!('userStats' in resource.data) ||
+         !(resource.data.userStats is map) ||
+         isMonotonicUserStatsUpdate(request.resource.data.userStats, resource.data.userStats));
       // Users reset progress via in-place update (resetCloudData), never by deleting the document
       allow delete: if false;
     }

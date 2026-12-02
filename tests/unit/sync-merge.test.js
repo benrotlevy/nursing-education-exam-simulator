@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   recordMistakeAddition,
   recordMistakeRemoval,
+  backfillQuestionAttemptsFromMistakes,
   mergeCloudAndLocalProgress,
 } from '../../app/js/domain/sync-merge.js';
 
@@ -277,6 +278,67 @@ describe('app/js/domain/sync-merge.js — Timestamped Mistake Deletion & Reset P
       q_001: 3,
       q_002: 4,
       q_003: 1,
+    });
+  });
+
+  it('backfills questionAttempts safely from pre-v2.8.0 mistakes and mastered mistakeTimestamps without touching reset entries', () => {
+    const direct = backfillQuestionAttemptsFromMistakes(
+      { q_001: 5 },
+      ['q_001', 'q_065', 'q_old_active'],
+      {
+        q_001: { updatedAt: 6000, removed: true },
+        q_065: { updatedAt: 5500, removed: false },
+        q_147: { updatedAt: 5600, removed: true },
+        q_old_active: { updatedAt: 1000, removed: false },
+        q_reset_tombstone: { updatedAt: 5000, removed: true },
+      },
+      5000
+    );
+
+    assert.deepEqual(direct, {
+      q_001: 5,
+      q_065: 1,
+      q_147: 2,
+    });
+    assert.equal(direct.q_old_active, undefined);
+    assert.equal(direct.q_reset_tombstone, undefined);
+
+    const upgradedMerge = mergeCloudAndLocalProgress(
+      {
+        mistakes: new Set(),
+        mistakeTimestamps: {},
+        userStats: {
+          totalAnswered: 0,
+          totalCorrect: 0,
+          examsCompleted: 0,
+          lastResetAt: 0,
+          categoryStats: {},
+          questionAttempts: {},
+        },
+      },
+      {
+        schemaVersion: 2,
+        mistakes: ['q_065'],
+        mistakeTimestamps: {
+          q_065: { updatedAt: 2000, removed: false },
+          q_147: { updatedAt: 3000, removed: true },
+          q_mastered: { updatedAt: 3500, removed: true },
+        },
+        userStats: {
+          totalAnswered: 50,
+          totalCorrect: 40,
+          examsCompleted: 1,
+          lastResetAt: 1000,
+          categoryStats: { 'אתיקה, חוק ובטיחות המטופל': { correct: 10, total: 12 } },
+        },
+      }
+    );
+
+    assert.equal(upgradedMerge.userStats.totalAnswered, 50);
+    assert.deepEqual(upgradedMerge.userStats.questionAttempts, {
+      q_065: 1,
+      q_147: 2,
+      q_mastered: 2,
     });
   });
 });

@@ -158,4 +158,43 @@ describe('app/js/core/storage.js — Persistence & Corrupt-JSON Resilience (SYNC
     assert.equal(storage.loadStudySession(sampleQuestions), null);
     assert.equal(storage.loadProgress().userStats.totalAnswered, 0);
   });
+
+  it('preserves pre-v2.8.0 v2 progress payloads without data loss and backfills questionAttempts from mistake history', () => {
+    const localStorage = createMemoryStorage();
+    const sessionStorage = createMemoryStorage();
+    const storage = createStorageAdapter({ localStorage, sessionStorage });
+
+    const preV280Payload = {
+      schemaVersion: 2,
+      mistakes: ['q_065'],
+      mistakeTimestamps: {
+        q_065: { updatedAt: 2000, removed: false },
+        q_147: { updatedAt: 3000, removed: true },
+        q_pre_reset: { updatedAt: 500, removed: false },
+      },
+      savedExams: [{ id: 'saved_old', sourceName: 'שחזור 2023', questionCount: 100 }],
+      userStats: {
+        totalAnswered: 85,
+        totalCorrect: 70,
+        examsCompleted: 2,
+        lastResetAt: 1000,
+        categoryStats: { 'אתיקה, חוק ובטיחות המטופל': { correct: 15, total: 20 } },
+      },
+    };
+    localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(preV280Payload));
+
+    const loaded = storage.loadProgress();
+    assert.equal(loaded.schemaVersion, 2);
+    assert.equal(loaded.userStats.totalAnswered, 85);
+    assert.equal(loaded.userStats.totalCorrect, 70);
+    assert.equal(loaded.userStats.examsCompleted, 2);
+    assert.equal(loaded.savedExams.length, 1);
+    assert.equal(loaded.mistakes.has('q_065'), true);
+    assert.deepStrictEqual(loaded.userStats.domainStats, {});
+    assert.deepStrictEqual(loaded.userStats.clusterStats, {});
+    assert.deepStrictEqual(loaded.userStats.questionAttempts, {
+      q_065: 1,
+      q_147: 2,
+    });
+  });
 });

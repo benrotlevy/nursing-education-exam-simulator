@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.8.1] - 2026-12-02
+
+### Security & Reliability
+
+- **4-Layer Anti-Data-Loss Hardening**:
+  - **Firestore Server-Side Monotonicity Guard ([`firestore.rules`](firestore.rules))**: Added `isExplicitStatsReset()` and `isMonotonicUserStatsUpdate()` on `/users/{userId}` `update` rules to block non-reset writes that shrink `totalAnswered`, `totalCorrect`, `examsCompleted`, or `questionAttempts.size()`, unless `lastResetAt` strictly increases via an explicit Stats Reset.
+  - **Cloud-Sync Hydration Latch ([`app/js/services/cloud-sync.js`](app/js/services/cloud-sync.js))**: Added per-UID `hasHydratedFromCloud` / `hydrateUserDoc()` gating so `pushNow()` and `schedulePush()` defer cloud writes until initial Firestore hydration (`getDoc` or `onSnapshot`) completes, preventing a fresh device or transient read failure from overwriting cloud stats; removed `{ merge: true }` on explicit `resetCloudData()` so nested stat maps clear cleanly.
+  - **Automatic Safe Backfill ([`app/js/domain/sync-merge.js`](app/js/domain/sync-merge.js), [`app/js/core/storage.js`](app/js/core/storage.js))**: Added `backfillQuestionAttemptsFromMistakes()` to safely infer minimum per-question attempt floors (`1` for active mistakes, `2` for previously mastered `removed: true` entries, strictly excluding entries at/before `lastResetAt`) when upgrading pre-`v2.8.0` payloads.
+  - **Anti-Data-Loss Automated Tests**: Added regression coverage across [`tests/unit/sync-merge.test.js`](tests/unit/sync-merge.test.js), [`tests/integration/storage.test.js`](tests/integration/storage.test.js), [`tests/integration/cloud-sync-resilience.test.js`](tests/integration/cloud-sync-resilience.test.js), and [`tests/integration/firestore-rules.test.js`](tests/integration/firestore-rules.test.js); bumped [`app/sw.js`](app/sw.js) cache to `nursing-exam-sim-v2.8.1`.
+
+---
+
 ## [2.8.0] - 2026-12-02
 
 ### Added

@@ -5,7 +5,7 @@
  */
 
 import { SCHEMA_VERSION, STORAGE_KEYS, TABS } from '../config.js';
-import { normalizeQuestionAttempts } from '../domain/shuffle.js';
+import { backfillQuestionAttemptsFromMistakes } from '../domain/sync-merge.js';
 import { createInitialState } from './store.js';
 
 if (typeof globalThis !== 'undefined' && globalThis.Proxy) {
@@ -127,6 +127,7 @@ export function createStorageAdapter({
           ? { ...data.releasedSavedExams }
           : {};
       const rawStats = data.userStats && typeof data.userStats === 'object' ? data.userStats : {};
+      const lastResetAt = Number(rawStats.lastResetAt) || 0;
 
       return {
         schemaVersion: SCHEMA_VERSION,
@@ -138,7 +139,7 @@ export function createStorageAdapter({
           totalAnswered: Number(rawStats.totalAnswered) || 0,
           totalCorrect: Number(rawStats.totalCorrect) || 0,
           examsCompleted: Number(rawStats.examsCompleted) || 0,
-          lastResetAt: Number(rawStats.lastResetAt) || 0,
+          lastResetAt,
           categoryStats:
             rawStats.categoryStats && typeof rawStats.categoryStats === 'object'
               ? { ...rawStats.categoryStats }
@@ -151,7 +152,12 @@ export function createStorageAdapter({
             rawStats.clusterStats && typeof rawStats.clusterStats === 'object'
               ? { ...rawStats.clusterStats }
               : {},
-          questionAttempts: normalizeQuestionAttempts(rawStats.questionAttempts),
+          questionAttempts: backfillQuestionAttemptsFromMistakes(
+            rawStats.questionAttempts,
+            mistakeIds,
+            mistakeTimestamps,
+            lastResetAt
+          ),
         },
       };
     } catch {
