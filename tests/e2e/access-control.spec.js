@@ -5,7 +5,14 @@ import { loadTestCatalogKey } from '../helpers/load-test-questions.js';
 const TEST_CATALOG_KEY = loadTestCatalogKey();
 
 function buildAccessControlMockInit() {
-  return ({ key, initialConfig = true, persistInSession = false, authDelayMs = 0 }) => {
+  return ({
+    key,
+    initialConfig = true,
+    persistInSession = false,
+    authDelayMs = 0,
+    initialUsers = [],
+    initialActiveRole = null,
+  }) => {
     const SESSION_STORAGE_KEY = '__E2E_ACCESS_MOCK_DB__';
 
     function loadPersistedState() {
@@ -34,12 +41,27 @@ function buildAccessControlMockInit() {
           ]
         : [];
 
+      const bootUser =
+        initialActiveRole === 'admin'
+          ? {
+              uid: 'admin_ben_1',
+              displayName: 'Benjamin Rotlevy',
+              email: 'benjaminrotlevy@gmail.com',
+            }
+          : initialActiveRole === 'student'
+            ? {
+                uid: 'stu_invite_1',
+                displayName: 'שרה כהן',
+                email: 'sara.cohen@nursing.ac.il',
+              }
+            : null;
+
       return {
-        allowed_users: new Map(),
+        allowed_users: new Map(initialUsers),
         app_config: new Map(appConfigEntries),
         question_reports: new Map(),
         users: new Map(),
-        activeUser: null,
+        activeUser: bootUser,
       };
     }
 
@@ -598,5 +620,147 @@ test.describe('ACCESS-CONTROL E2E: Demo Mode, Telegram Approval Request & Encryp
       studySession: null,
       activeTab: null,
     });
+  });
+
+  test('survives cached-approval boot vs auth CHECKING race with zero pending banner flashes', async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      ({ cachedKey }) => {
+        window.localStorage.setItem(
+          'nursing_access_approval_v1',
+          JSON.stringify({
+            uid: 'stu_invite_1',
+            email: 'sara.cohen@nursing.ac.il',
+            approved: true,
+            keyBase64: cachedKey,
+            telegramUrl: 'https://t.me/nursing_admin_bot',
+            cachedAt: new Date().toISOString(),
+          })
+        );
+
+        window.__E2E_BANNER_FLASHES__ = [];
+        window.addEventListener('DOMContentLoaded', () => {
+          const banner = document.getElementById('demoModeBanner');
+          if (!banner) return;
+          const observer = new MutationObserver(() => {
+            if (
+              !banner.hidden &&
+              (banner.classList.contains('is-pending') ||
+                (banner.textContent || '').includes('ממתין לאישור'))
+            ) {
+              window.__E2E_BANNER_FLASHES__.push(banner.textContent || banner.className);
+            }
+          });
+          observer.observe(banner, {
+            attributes: true,
+            childList: true,
+            subtree: true,
+          });
+        });
+      },
+      { cachedKey: TEST_CATALOG_KEY }
+    );
+
+    await page.addInitScript(buildAccessControlMockInit(), {
+      key: TEST_CATALOG_KEY,
+      initialConfig: true,
+      persistInSession: false,
+      authDelayMs: 60,
+      initialActiveRole: 'student',
+      initialUsers: [
+        [
+          'sara.cohen@nursing.ac.il',
+          {
+            schemaVersion: 2,
+            email: 'sara.cohen@nursing.ac.il',
+            active: true,
+            status: 'APPROVED',
+            addedAt: '2026-11-17T08:00:00.000Z',
+            updatedAt: '2026-11-17T08:05:00.000Z',
+          },
+        ],
+      ],
+    });
+
+    // Delay encrypted catalog response past auth CHECKING start to reproduce the mobile boot race
+    let delayEncOnce = true;
+    await page.route('**/data/questions.enc.json', async (route) => {
+      if (delayEncOnce) {
+        delayEncOnce = false;
+        await new Promise((r) => setTimeout(r, 150));
+      }
+      await route.continue();
+    });
+
+    await page.goto('/');
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      `מאגר פעיל: ${TOTAL_CATALOG_QUESTIONS}`
+    );
+    await expect(page.locator('#demoModeBanner')).toBeHidden();
+
+    // Confirm Learning Map cluster buttons are unlocked across desktop and mobile viewports
+    const isMobile = Boolean(page.viewportSize() && page.viewportSize().width <= 640);
+    await page.locator(isMobile ? '#bNavStudy' : '#tabStudy').click();
+    await page.locator('#btnStudySubMap').click();
+    await expect(page.locator('.lmap-cluster-btn').first()).toBeEnabled();
+
+    const bannerFlashes = await page.evaluate(() => window.__E2E_BANNER_FLASHES__ || []);
+    expect(bannerFlashes).toHaveLength(0);
+  });
+
+  test('falls back cleanly to demo catalog and shows 1-tap recovery banner when approved catalog fetch fails', async ({
+    page,
+  }) => {
+    await page.addInitScript(buildAccessControlMockInit(), {
+      key: TEST_CATALOG_KEY,
+      initialConfig: true,
+      persistInSession: false,
+      authDelayMs: 40,
+      initialActiveRole: 'student',
+      initialUsers: [
+        [
+          'sara.cohen@nursing.ac.il',
+          {
+            schemaVersion: 2,
+            email: 'sara.cohen@nursing.ac.il',
+            active: true,
+            status: 'APPROVED',
+            addedAt: '2026-11-17T08:00:00.000Z',
+            updatedAt: '2026-11-17T08:05:00.000Z',
+          },
+        ],
+      ],
+    });
+
+    let failEncryptedFetch = true;
+    await page.route('**/data/questions.enc.json', async (route) => {
+      if (failEncryptedFetch) {
+        await route.fulfill({ status: 503, contentType: 'text/plain', body: 'Unavailable' });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.goto('/');
+    // Ensure app never freezes at "טוען מאגר שאלות..." or 0/0, and shows actionable retry banner
+    await expect(page.locator('#totalQuestionsHeader')).toContainText('מצב הדגמה: 10 שאלות פתוחות');
+    const demoBanner = page.locator('#demoModeBanner');
+    await expect(demoBanner).toBeVisible();
+    await expect(demoBanner).toHaveClass(/is-unlock-error/);
+    await expect(page.locator('#btnRetryCatalogUnlock')).toBeVisible();
+
+    // Restore network and tap 1-click retry -> unlocks all 510 questions & re-enables clusters
+    failEncryptedFetch = false;
+    await page.locator('#btnRetryCatalogUnlock').click();
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      `מאגר פעיל: ${TOTAL_CATALOG_QUESTIONS}`
+    );
+    await expect(demoBanner).toBeHidden();
+
+    const isMobile = Boolean(page.viewportSize() && page.viewportSize().width <= 640);
+    await page.locator(isMobile ? '#bNavStudy' : '#tabStudy').click();
+    await page.locator('#btnStudySubMap').click();
+    await expect(page.locator('.lmap-cluster-btn').first()).toBeEnabled();
   });
 });

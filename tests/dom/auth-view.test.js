@@ -10,7 +10,8 @@ import {
   renderSyncStatus,
   flashSyncIndicator,
 } from '../../app/js/features/auth/auth-view.js';
-import { DEFAULT_AVATAR_URL } from '../../app/js/config.js';
+import { createDemoBannerView } from '../../app/js/features/auth/demo-banner-view.js';
+import { ACCESS_STATUSES, DEFAULT_AVATAR_URL } from '../../app/js/config.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -146,5 +147,63 @@ describe('app/js/features/auth/auth-view.js & firestore.rules — Auth UI Securi
     assert.equal(indicator.classList.contains('sync-indicator-offline'), false);
     assert.equal(indicator.classList.contains('sync-indicator-error'), false);
     assert.equal(statsSub.textContent, 'סנכרון ענן פעיל');
+  });
+
+  it('keeps #demoModeBanner hidden while approved catalog unlocks and shows 1-tap retry banner on failure', async () => {
+    const htmlContent = fs.readFileSync(path.join(ROOT_DIR, 'app/index.html'), 'utf8');
+    const win = new Window();
+    win.document.write(htmlContent);
+
+    let retryClicked = 0;
+    const bannerView = createDemoBannerView({ document: win.document });
+    bannerView.setHandlers({
+      onRetryCatalogUnlock: async () => {
+        retryClicked += 1;
+      },
+    });
+
+    const bannerEl = win.document.getElementById('demoModeBanner');
+    assert.ok(bannerEl, 'Expected #demoModeBanner in app/index.html');
+
+    // While unlocking in background for approved student -> stays hidden (no flash)
+    bannerView.render({
+      status: ACCESS_STATUSES.APPROVED,
+      approved: true,
+      isAdmin: false,
+      hasFullCatalog: false,
+      isUnlockingCatalog: true,
+      catalogUnlockFailed: false,
+      user: { uid: 'u4', email: 'student@example.com' },
+      loadedCount: 10,
+    });
+    assert.equal(bannerEl.hidden, true);
+    assert.equal(bannerEl.innerHTML, '');
+
+    // When catalog unlock fails -> displays actionable .is-unlock-error banner with retry button
+    bannerView.render({
+      status: ACCESS_STATUSES.APPROVED,
+      approved: true,
+      isAdmin: false,
+      hasFullCatalog: false,
+      isUnlockingCatalog: false,
+      catalogUnlockFailed: true,
+      user: { uid: 'u4', email: 'student@example.com' },
+      loadedCount: 10,
+    });
+    assert.equal(bannerEl.hidden, false);
+    assert.equal(bannerEl.classList.contains('is-unlock-error'), true);
+    const retryBtn = win.document.getElementById('btnRetryCatalogUnlock');
+    assert.ok(retryBtn, 'Expected #btnRetryCatalogUnlock button');
+
+    retryBtn.click();
+    await Promise.resolve();
+    assert.equal(retryClicked, 1);
+
+    // Toggle loading state during retry
+    bannerView.setChecking(true);
+    assert.equal(retryBtn.disabled, true);
+    assert.equal(retryBtn.textContent, 'טוען מאגר...');
+    bannerView.setChecking(false);
+    assert.equal(retryBtn.disabled, false);
   });
 });

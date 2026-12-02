@@ -31,6 +31,7 @@ import { createAuthController } from './features/auth/auth-controller.js';
 import { createDemoBannerView } from './features/auth/demo-banner-view.js';
 import { createReportService } from './services/report-service.js';
 import { createAccessControlService } from './services/access-control-service.js';
+import { normalizeEmail } from './domain/access-control.js';
 import { isAdminUser } from './domain/question-report.js';
 import { createReportController } from './features/report-issue/report-controller.js';
 import { createPwaService } from './services/pwa.js';
@@ -63,6 +64,10 @@ export function mountApplication({
 
   const controllers = {};
   let hasFullCatalog = false;
+  let isUnlockingCatalog = false;
+  let catalogUnlockFailed = false;
+  let inFlightUnlockPromise = null;
+  let inFlightUnlockEpoch = -1;
   let catalogEpoch = 0;
   let hadAuthenticatedUser = false;
   let latestAccessDecision = {
@@ -146,6 +151,8 @@ export function mountApplication({
       approved: latestAccessDecision.approved,
       isAdmin: latestAccessDecision.isAdmin,
       hasFullCatalog,
+      isUnlockingCatalog,
+      catalogUnlockFailed,
       user: currentUser,
       note: latestAccessDecision.note || '',
       telegramUrl: latestAccessDecision.telegramUrl || '',
@@ -266,25 +273,87 @@ export function mountApplication({
 
   let accessControlService = null;
 
-  async function unlockFullCatalogWithKey(keyBase64, expectedEpoch = catalogEpoch) {
-    if (!keyBase64 || hasFullCatalog || preloadedQuestions) {
-      return hasFullCatalog;
+  async function bootstrapDemoFallbackIfEmpty() {
+    if ((store.getState().allQuestions?.length || 0) > 0) {
+      renderDemoBanner();
+      return true;
     }
-    const cryptoImpl = window?.crypto || globalThis.crypto;
-    const fullQuestions = await loadEncryptedQuestionsCatalog({
-      keyBase64,
-      url: './data/questions.enc.json',
-      fetchImpl: fetchFn,
-      cryptoImpl,
-    });
-    if (expectedEpoch !== catalogEpoch || !latestAccessDecision.approved) {
+    try {
+      const demoQuestions = await loadQuestionsCatalog('./data/questions-demo.json', fetchFn);
+      if (window) window.EXAM_QUESTIONS = demoQuestions;
+      bootstrapWithQuestions(demoQuestions, { preserveActiveTab: true });
+      renderDemoBanner();
+      return true;
+    } catch (demoErr) {
+      console.error('Failed to load demo catalog:', demoErr);
+      bootstrapWithQuestions([], { preserveActiveTab: true });
+      renderDemoBanner();
+      toast?.showToast('שגיאה בטעינת מאגר השאלות. בדוק את החיבור לאינטרנט ורענן את הדף.');
       return false;
     }
-    hasFullCatalog = true;
-    if (window) window.EXAM_QUESTIONS = fullQuestions;
-    bootstrapWithQuestions(fullQuestions, { preserveActiveTab: true });
-    renderDemoBanner();
-    return true;
+  }
+
+  async function unlockFullCatalogWithKey(
+    keyBase64,
+    expectedEpoch = catalogEpoch,
+    { maxAttempts = 2 } = {}
+  ) {
+    if (hasFullCatalog || preloadedQuestions) {
+      catalogUnlockFailed = false;
+      return true;
+    }
+    if (!keyBase64) {
+      return false;
+    }
+    if (inFlightUnlockPromise && inFlightUnlockEpoch === expectedEpoch) {
+      return inFlightUnlockPromise;
+    }
+
+    const cryptoImpl = window?.crypto || globalThis.crypto;
+    isUnlockingCatalog = true;
+    catalogUnlockFailed = false;
+    inFlightUnlockEpoch = expectedEpoch;
+
+    const runPromise = (async () => {
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          const fullQuestions = await loadEncryptedQuestionsCatalog({
+            keyBase64,
+            url: './data/questions.enc.json',
+            fetchImpl: fetchFn,
+            cryptoImpl,
+          });
+          if (expectedEpoch !== catalogEpoch || !latestAccessDecision.approved) {
+            return false;
+          }
+          hasFullCatalog = true;
+          catalogUnlockFailed = false;
+          if (window) window.EXAM_QUESTIONS = fullQuestions;
+          bootstrapWithQuestions(fullQuestions, { preserveActiveTab: true });
+          renderDemoBanner();
+          return true;
+        } catch (err) {
+          if (expectedEpoch !== catalogEpoch || !latestAccessDecision.approved) {
+            return false;
+          }
+          if (attempt < maxAttempts) {
+            await new Promise((resolve) => setTimeout(resolve, 250));
+          } else {
+            catalogUnlockFailed = true;
+            throw err;
+          }
+        }
+      }
+      return false;
+    })().finally(() => {
+      if (inFlightUnlockEpoch === expectedEpoch) {
+        inFlightUnlockPromise = null;
+        isUnlockingCatalog = false;
+      }
+    });
+
+    inFlightUnlockPromise = runPromise;
+    return runPromise;
   }
 
   async function revertToDemoCatalogIfNeeded() {
@@ -326,11 +395,22 @@ export function mountApplication({
     resolveCloudAuthorization: async (user) => {
       hadAuthenticatedUser = true;
       const userIsAdmin = isAdminUser(user);
+      const cachedApproval = accessControlService?.loadCachedApproval?.();
+      const cachedMatchesUser = Boolean(
+        cachedApproval?.approved === true &&
+        cachedApproval?.keyBase64 &&
+        normalizeEmail(cachedApproval.email) === normalizeEmail(user?.email)
+      );
+      const preserveApprovedWhileChecking = Boolean(
+        userIsAdmin || hasFullCatalog || cachedMatchesUser
+      );
       latestAccessDecision = {
         status: ACCESS_STATUSES.CHECKING,
-        approved: userIsAdmin,
+        approved: preserveApprovedWhileChecking,
         isAdmin: userIsAdmin,
-        keyBase64: '',
+        keyBase64: cachedMatchesUser
+          ? cachedApproval.keyBase64
+          : latestAccessDecision.keyBase64 || '',
         telegramUrl: latestAccessDecision.telegramUrl || '',
         note: '',
         requestCooldownUntil: 0,
@@ -351,17 +431,29 @@ export function mountApplication({
       latestAccessDecision = { ...decision };
 
       if (decision.approved) {
-        if (decision.keyBase64 && !hasFullCatalog && !preloadedQuestions) {
-          try {
-            await unlockFullCatalogWithKey(decision.keyBase64, catalogEpoch);
-          } catch (decryptErr) {
-            console.warn('Failed to decrypt full catalog:', decryptErr);
-            toast?.showToast(
-              'שגיאה בטעינת או פענוח המאגר המלא. בדוק את החיבור לאינטרנט או את מפתח הפענוח.'
-            );
+        if (!hasFullCatalog && !preloadedQuestions) {
+          if (decision.keyBase64) {
+            try {
+              const unlocked = await unlockFullCatalogWithKey(decision.keyBase64, catalogEpoch);
+              if (!unlocked && !hasFullCatalog) {
+                catalogUnlockFailed = true;
+                await bootstrapDemoFallbackIfEmpty();
+              }
+            } catch (decryptErr) {
+              catalogUnlockFailed = true;
+              console.warn('Failed to decrypt full catalog:', decryptErr);
+              await bootstrapDemoFallbackIfEmpty();
+              toast?.showToast(
+                'שגיאה בטעינת או פענוח המאגר המלא. בדוק את החיבור לאינטרנט ונסה שוב.'
+              );
+            }
+          } else if (!decision.isAdmin) {
+            catalogUnlockFailed = true;
+            await bootstrapDemoFallbackIfEmpty();
           }
         }
       } else {
+        catalogUnlockFailed = false;
         const navRef = window?.navigator ?? navigator;
         const isOfflineNow = Boolean(navRef && navRef.onLine === false);
         if (decision.lookupFailed && !isOfflineNow) {
@@ -441,6 +533,20 @@ export function mountApplication({
       } else {
         studyController.renderLearningMap();
       }
+      if (
+        latestAccessDecision.approved &&
+        !hasFullCatalog &&
+        !isUnlockingCatalog &&
+        !preloadedQuestions
+      ) {
+        if (latestAccessDecision.keyBase64) {
+          unlockFullCatalogWithKey(latestAccessDecision.keyBase64, catalogEpoch).catch(() =>
+            renderDemoBanner()
+          );
+        } else {
+          authController.refreshAuthorization();
+        }
+      }
     },
     onAuthChanged: (user) => {
       if (user) {
@@ -449,6 +555,9 @@ export function mountApplication({
         const wasSignedIn = hadAuthenticatedUser;
         hadAuthenticatedUser = false;
         catalogEpoch += 1;
+        catalogUnlockFailed = false;
+        isUnlockingCatalog = false;
+        inFlightUnlockPromise = null;
         accessControlService?.unsubscribeUserAccess?.();
         accessControlService?.clearCachedApproval?.();
         latestAccessDecision = {
@@ -588,6 +697,20 @@ export function mountApplication({
     },
     onOpenAdminSetup: () => {
       reportController.openAdminDashboard({ initialTab: 'users' });
+    },
+    onRetryCatalogUnlock: async () => {
+      demoBannerView.setChecking(true);
+      try {
+        const ok = await authController.refreshAuthorization();
+        if (ok && hasFullCatalog) {
+          toast?.showToast(`המאגר המלא (${TOTAL_CATALOG_QUESTIONS} שאלות) נטען בהצלחה 🎉`);
+        } else {
+          toast?.showToast('טעינת המאגר המלא עדיין נכשלה. בדוק את החיבור לאינטרנט ונסה שוב.');
+        }
+      } finally {
+        demoBannerView.setChecking(false);
+        renderDemoBanner();
+      }
     },
   });
 
@@ -984,18 +1107,19 @@ export function mountApplication({
         telegramUrl: cachedApproval.telegramUrl || '',
         note: '',
       };
-      unlockFullCatalogWithKey(cachedApproval.keyBase64).catch(async () => {
-        try {
-          const demoQuestions = await loadQuestionsCatalog('./data/questions-demo.json', fetchFn);
-          if (window) window.EXAM_QUESTIONS = demoQuestions;
-          bootstrapWithQuestions(demoQuestions);
-          renderDemoBanner();
-        } catch (demoErr) {
-          console.error('Failed to load demo catalog:', demoErr);
-          bootstrapWithQuestions([]);
-          toast?.showToast('שגיאה בטעינת מאגר השאלות. בדוק את החיבור לאינטרנט ורענן את הדף.');
-        }
-      });
+      unlockFullCatalogWithKey(cachedApproval.keyBase64)
+        .then((unlocked) => {
+          if (!unlocked && !hasFullCatalog) {
+            return bootstrapDemoFallbackIfEmpty();
+          }
+          return undefined;
+        })
+        .catch(() => {
+          if (latestAccessDecision.approved) {
+            catalogUnlockFailed = true;
+          }
+          return bootstrapDemoFallbackIfEmpty();
+        });
     } else {
       loadQuestionsCatalog('./data/questions-demo.json', fetchFn)
         .then((questions) => {
@@ -1009,6 +1133,25 @@ export function mountApplication({
           toast?.showToast('שגיאה בטעינת מאגר השאלות. בדוק את החיבור לאינטרנט ורענן את הדף.');
         });
     }
+  }
+
+  if (typeof window?.addEventListener === 'function') {
+    window.addEventListener('online', () => {
+      if (
+        latestAccessDecision.approved &&
+        !hasFullCatalog &&
+        !isUnlockingCatalog &&
+        !preloadedQuestions
+      ) {
+        if (latestAccessDecision.keyBase64) {
+          unlockFullCatalogWithKey(latestAccessDecision.keyBase64, catalogEpoch).catch(() =>
+            renderDemoBanner()
+          );
+        } else {
+          authController.refreshAuthorization();
+        }
+      }
+    });
   }
 
   if (autoInitCloudSync || firebaseSdk) {

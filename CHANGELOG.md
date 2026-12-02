@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.8.2] - 2026-12-02
+
+### Fixed
+
+- **Mobile Catalog Unlock Race, Actionable Recovery Banner & Service Worker Timeout**:
+  - **Eliminated Boot-vs-Auth Unlock Race ([`app/js/main.js`](app/js/main.js))**: Preserved `approved` status during the `CHECKING` phase whenever an in-session catalog is unlocked or matching cached approval exists (`cachedApproval`), preventing `resolveCloudAuthorization` from aborting in-flight optimistic decryption mid-boot and leaving `#totalQuestionsHeader` / Study Mode frozen at `טוען מאגר שאלות...` (`0/0`). Deduplicated concurrent `unlockFullCatalogWithKey()` calls, added automatic 1-retry on transient failure, auto-retry on `online` / remote merge, and guaranteed `bootstrapDemoFallbackIfEmpty()` recovery if unlock fails while `allQuestions` is empty.
+  - **Approved-User Unlock Recovery Banner ([`app/js/features/auth/demo-banner-view.js`](app/js/features/auth/demo-banner-view.js), [`app/styles/features/report-issue.css`](app/styles/features/report-issue.css))**: Instead of silently hiding `#demoModeBanner` when an approved non-admin student's full catalog download/decryption fails (locking Learning Map buttons without explanation), now displays `.is-unlock-error` with a 1-tap `🔄 טען את המאגר המלא מחדש` button (`#btnRetryCatalogUnlock`) while keeping the banner hidden during normal background decryption.
+  - **4-Second Service Worker Network Timeout & Parallel Access Lookup ([`app/sw.js`](app/sw.js), [`app/js/services/access-control-service.js`](app/js/services/access-control-service.js))**: Added a 4-second timeout in `networkFirstWithCache()` so stalled mobile cellular requests immediately fall back to Cache Storage while updating cache in the background, parallelized `/app_config/contact` and `/allowed_users` reads in `checkUserAccess()`, and bumped [`app/sw.js`](app/sw.js) cache to `nursing-exam-sim-v2.8.2`.
+  - **Automated Regression Coverage**: Added DOM and E2E tests in [`tests/dom/auth-view.test.js`](tests/dom/auth-view.test.js) and [`tests/e2e/access-control.spec.js`](tests/e2e/access-control.spec.js).
+
+---
+
 ## [2.8.1] - 2026-12-02
 
 ### Security & Reliability

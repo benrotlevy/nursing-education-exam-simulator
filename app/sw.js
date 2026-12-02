@@ -5,7 +5,8 @@
  */
 
 const CACHE_PREFIX = 'nursing-exam-sim-';
-const CACHE_NAME = `${CACHE_PREFIX}v2.8.1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2.8.2`;
+const NETWORK_TIMEOUT_MS = 4000;
 
 const CORE_ASSETS = [
   './',
@@ -105,8 +106,8 @@ self.addEventListener('activate', (event) => {
 });
 
 async function networkFirstWithCache(request) {
-  try {
-    const response = await fetch(request);
+  const cachedPromise = caches.match(request, { ignoreSearch: true });
+  const networkPromise = fetch(request).then((response) => {
     if (
       response &&
       response.status === 200 &&
@@ -114,17 +115,50 @@ async function networkFirstWithCache(request) {
     ) {
       const copy = response.clone();
       caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+    }
+    return response;
+  });
+
+  const hasTimers = typeof setTimeout === 'function' && typeof clearTimeout === 'function';
+  let timeoutId;
+  const timeoutPromise = hasTimers
+    ? new Promise((resolve) => {
+        timeoutId = setTimeout(() => resolve({ timedOut: true }), NETWORK_TIMEOUT_MS);
+      })
+    : null;
+
+  try {
+    const raceWinner = timeoutPromise
+      ? await Promise.race([
+          networkPromise.then((response) => ({ timedOut: false, response })),
+          timeoutPromise,
+        ])
+      : { timedOut: false, response: await networkPromise };
+    if (timeoutId !== undefined && hasTimers) {
+      clearTimeout(timeoutId);
+    }
+
+    if (!raceWinner.timedOut) {
+      const response = raceWinner.response;
+      if (response && response.status >= 500) {
+        const cached = await cachedPromise;
+        if (cached) return cached;
+      }
       return response;
     }
 
-    if (response && response.status >= 500) {
-      const cached = await caches.match(request, { ignoreSearch: true });
-      if (cached) return cached;
+    const cached = await cachedPromise;
+    if (cached) {
+      networkPromise.catch(() => {});
+      return cached;
     }
 
-    return response;
+    return await networkPromise;
   } catch {
-    const cached = await caches.match(request, { ignoreSearch: true });
+    if (timeoutId !== undefined && hasTimers) {
+      clearTimeout(timeoutId);
+    }
+    const cached = await cachedPromise;
     if (cached) return cached;
 
     if (request.mode === 'navigate') {

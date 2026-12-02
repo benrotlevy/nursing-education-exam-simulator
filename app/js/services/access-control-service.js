@@ -277,8 +277,7 @@ export function createAccessControlService({
     let docExistedOnServer = false;
 
     if (fb.ready && !offline && typeof fb.sdk.getDoc === 'function') {
-      const contactInfo = await fetchContactConfigInternal(fb);
-      telegramUrl = contactInfo.telegramUrl || telegramUrl;
+      const contactPromise = fetchContactConfigInternal(fb);
 
       if (!adminFlag) {
         try {
@@ -318,6 +317,9 @@ export function createAccessControlService({
           lookupFailed = true;
         }
       }
+
+      const contactInfo = await contactPromise;
+      telegramUrl = contactInfo.telegramUrl || telegramUrl;
     } else if (offline) {
       lookupFailed = true;
       if (cached && normalizeEmail(cached.email) === cleanEmail) {

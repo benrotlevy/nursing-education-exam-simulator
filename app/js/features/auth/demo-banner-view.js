@@ -12,6 +12,7 @@ export function createDemoBannerView({ document = globalThis.document } = {}) {
     onSubmitRequest: null,
     onRecheckAccess: null,
     onOpenAdminSetup: null,
+    onRetryCatalogUnlock: null,
   };
   let isSubmitting = false;
   let isChecking = false;
@@ -33,6 +34,8 @@ export function createDemoBannerView({ document = globalThis.document } = {}) {
     approved = false,
     isAdmin = false,
     hasFullCatalog = false,
+    isUnlockingCatalog = false,
+    catalogUnlockFailed = false,
     user = null,
     note = '',
     telegramUrl = '',
@@ -44,11 +47,11 @@ export function createDemoBannerView({ document = globalThis.document } = {}) {
     if (!el) return;
 
     // Hide banner while checking authorization, once full catalog is unlocked,
-    // or for approved non-admin users whose catalog decryption is completing.
+    // or while approved non-admin catalog decryption is still running normally.
     if (
       status === ACCESS_STATUSES.CHECKING ||
       (approved && hasFullCatalog) ||
-      (approved && !isAdmin)
+      (approved && !isAdmin && (isUnlockingCatalog || !catalogUnlockFailed))
     ) {
       el.hidden = true;
       el.innerHTML = '';
@@ -73,6 +76,32 @@ export function createDemoBannerView({ document = globalThis.document } = {}) {
         <div class="demo-banner-actions">
           <button type="button" class="btn btn-primary btn-sm" id="btnBannerSetupKey">
             🔑 הגדר מפתח פענוח כעת
+          </button>
+        </div>
+      `;
+      bindEvents(el);
+      return;
+    }
+
+    // Approved non-admin user whose full catalog fetch/decryption failed on a weak connection
+    if (approved && !isAdmin && !hasFullCatalog && catalogUnlockFailed) {
+      el.className = 'demo-mode-banner is-unlock-error';
+      el.innerHTML = html`
+        <div class="demo-banner-content">
+          <div class="demo-banner-title">⚠️ חשבונך מאושר, אך טעינת המאגר המלא נכשלה</div>
+          <p class="demo-banner-text">
+            מוצגות כעת ${String(loadedCount)} שאלות הדגמה מתוך ${String(TOTAL_CATALOG_QUESTIONS)}
+            (כפתורי המקבצים והסינון נעולים זמנית). בדוק את החיבור לאינטרנט ונסה לטעון שוב.
+          </p>
+        </div>
+        <div class="demo-banner-actions">
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            id="btnRetryCatalogUnlock"
+            ${rawHTML(isChecking ? 'disabled' : '')}
+          >
+            ${isChecking ? 'טוען מאגר...' : '🔄 טען את המאגר המלא מחדש'}
           </button>
         </div>
       `;
@@ -215,6 +244,7 @@ export function createDemoBannerView({ document = globalThis.document } = {}) {
     const sendBtn = el.querySelector('#btnSendAccessRequest');
     const recheckBtn = el.querySelector('#btnRecheckAccess');
     const setupKeyBtn = el.querySelector('#btnBannerSetupKey');
+    const retryUnlockBtn = el.querySelector('#btnRetryCatalogUnlock');
     const noteInput = el.querySelector('#accessRequestNoteInput');
 
     if (sendBtn) {
@@ -237,6 +267,14 @@ export function createDemoBannerView({ document = globalThis.document } = {}) {
       setupKeyBtn.addEventListener('click', () => {
         if (typeof handlers.onOpenAdminSetup === 'function') {
           handlers.onOpenAdminSetup();
+        }
+      });
+    }
+
+    if (retryUnlockBtn) {
+      retryUnlockBtn.addEventListener('click', async () => {
+        if (typeof handlers.onRetryCatalogUnlock === 'function') {
+          await handlers.onRetryCatalogUnlock();
         }
       });
     }
@@ -266,6 +304,11 @@ export function createDemoBannerView({ document = globalThis.document } = {}) {
     if (btn) {
       btn.disabled = isChecking;
       btn.textContent = isChecking ? 'בודק...' : '🔄 בדוק הרשאה מחדש';
+    }
+    const retryBtn = document?.getElementById('btnRetryCatalogUnlock');
+    if (retryBtn) {
+      retryBtn.disabled = isChecking;
+      retryBtn.textContent = isChecking ? 'טוען מאגר...' : '🔄 טען את המאגר המלא מחדש';
     }
   }
 
