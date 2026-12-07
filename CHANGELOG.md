@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.10.0] - 2026-12-08
+
+### Improved & Added
+
+- **Phase 1: Psychometric Distractor Hardening & Authentic Exam Simulation (Zero Breaking Changes)**:
+  - **219-Question Distractor Hardening Pass**: Rewrote stub, length-biased, and giveaway wrong options (plus synchronized `• ניתוח המסיחים:` explanation bullets) across `219` active questions in `data-pipeline/source/clean_questions.json` while preserving 100% of all `510` active question IDs, stems, categories, domains, clusters, and `correctIndex` keys cleanly. Cut strict "longest option = correct" rate from `54%` down to `15.3%`, extreme option-length gaps from `24%` down to `0.2%`, and distractor-only giveaway cues from `18%` down to `0.0%`, rebuilt & AES-256-GCM re-encrypted [`app/data/questions.enc.json`](app/data/questions.enc.json) + [`app/data/questions-demo.json`](app/data/questions-demo.json), and locked in a `<= 34%` psychometric length-bias guard in [`tests/data/questions.schema.test.js`](tests/data/questions.schema.test.js).
+  - **Optional Government-Exam Countdown Timer ([`exam-session.js`](app/js/domain/exam-session.js), [`exam-controller.js`](app/js/features/exam/exam-controller.js), [`exam-view.js`](app/js/features/exam/exam-view.js), [`app/index.html`](app/index.html), [`exam.css`](app/styles/features/exam.css), [`store.js`](app/js/core/store.js), [`storage.js`](app/js/core/storage.js))**: Added optional `examTimerMode` (`NONE` default vs. `MOH_PACE` at `90` seconds/question — e.g., `150` min for a 100-question Blueprint Simulation, `15` min for 10 questions) with `#examTimerBadge` (`is-warning` `<= 10 min`, `is-critical` `<= 5 min`), `sessionStorage` reload persistence, and automatic submission when time expires.
+  - **Live-Exam Source Hiding ([`exam-view.js`](app/js/features/exam/exam-view.js))**: Hid `#examQSource` during active exams to prevent source-recognition bias while surfacing the source metadata on Exam Results Review (`renderExamReviewList()`).
+  - Bumped [`app/sw.js`](app/sw.js) cache to `nursing-exam-sim-v2.10.0` and added unit, storage, DOM, schema, and E2E test coverage.
+
+---
+
 ## [2.9.0] - 2026-12-02
 
 ### Added

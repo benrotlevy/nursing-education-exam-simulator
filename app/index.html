@@ -179,6 +179,20 @@
           </div>
         </div>
 
+        <div class="form-group">
+          <label class="form-label">שעון עצר (סימולציית זמן אמת):</label>
+          <div class="pill-group">
+            <label class="pill-option">
+              <input type="radio" name="examTimerMode" value="NONE" checked>
+              <span class="pill-badge">ללא הגבלת זמן</span>
+            </label>
+            <label class="pill-option">
+              <input type="radio" name="examTimerMode" value="MOH_PACE" id="examTimerPaceOption">
+              <span class="pill-badge" id="examTimerPaceLabel">⏱️ שעון מבחן ממשלתי (15 דק׳)</span>
+            </label>
+          </div>
+        </div>
+
         <button type="button" class="btn btn-primary btn-block" data-action="start-exam">
           🚀 התחל מבחן עכשיו
         </button>
@@ -193,6 +207,7 @@
           <div class="progress-text">
             <span id="examProgressCount">שאלה 1 מתוך 25</span>
             <span id="examAnsweredCount">נענו: 0</span>
+            <span id="examTimerBadge" class="exam-timer-badge" hidden>⏱️ <bdi dir="ltr" id="examTimerValue">00:00</bdi></span>
             <button type="button" class="btn-abandon-exam" id="btnAbandonExam" data-action="confirm-abandon-exam" title="יציאה מהמבחן וחזרה למסך הגדרת מבחן" tabindex="-1">
               ✕ יציאה מהמבחן
             </button>

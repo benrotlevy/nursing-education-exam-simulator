@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { EXAM_DOMAINS } from '../../app/js/config.js';
 import {
   allocateBlueprintCounts,
+  computeExamTimerDurationSec,
+  formatExamCountdown,
+  getExamTimerUrgency,
   createExamSession,
   ensureExamQuestionShuffle,
   selectExamAnswer,
@@ -252,5 +255,34 @@ describe('app/js/domain/exam-session.js — Exam Lifecycle & Grading (EXAM-01..E
     for (const q of unseenTarget) {
       assert.equal(selectedIds.has(q.id), true, `Expected unseen D1 item ${q.id} in Blueprint`);
     }
+  });
+
+  it('computes optional Ministry of Health exam timer durations, countdown formatting, and urgency tiers', () => {
+    assert.equal(computeExamTimerDurationSec(10, 'NONE'), 0);
+    assert.equal(computeExamTimerDurationSec(10, 'MOH_PACE'), 900);
+    assert.equal(computeExamTimerDurationSec(100, 'MOH_PACE'), 9000);
+
+    assert.equal(formatExamCountdown(900), '15:00');
+    assert.equal(formatExamCountdown(9000), '2:30:00');
+    assert.equal(formatExamCountdown(-5), '00:00');
+
+    assert.equal(getExamTimerUrgency(900), 'normal');
+    assert.equal(getExamTimerUrgency(600), 'warning');
+    assert.equal(getExamTimerUrgency(300), 'critical');
+
+    const untimed = createExamSession({ allQuestions, countChoice: '10', timerMode: 'NONE' });
+    assert.equal(untimed.exam.timerEnabled, false);
+    assert.equal(untimed.exam.timerDurationSec, 0);
+    assert.equal(untimed.exam.timerEndsAt, null);
+
+    const timed = createExamSession({
+      allQuestions,
+      countChoice: '10',
+      timerMode: 'MOH_PACE',
+      now: 1000000,
+    });
+    assert.equal(timed.exam.timerEnabled, true);
+    assert.equal(timed.exam.timerDurationSec, 900);
+    assert.equal(timed.exam.timerEndsAt, 1000000 + 900 * 1000);
   });
 });

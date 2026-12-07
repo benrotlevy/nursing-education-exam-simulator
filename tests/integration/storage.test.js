@@ -70,6 +70,9 @@ describe('app/js/core/storage.js — Persistence & Corrupt-JSON Resilience (SYNC
 
     storage.saveExamSession('ACTIVE', {
       isSavedExam: false,
+      timerEnabled: true,
+      timerDurationSec: 900,
+      timerEndsAt: 1800000900000,
       questions: sampleQuestions,
       currentIndex: 1,
       userAnswers: { 0: 2 },
@@ -83,6 +86,9 @@ describe('app/js/core/storage.js — Persistence & Corrupt-JSON Resilience (SYNC
     const restored = storage.loadExamSession(sampleQuestions);
     assert.ok(restored);
     assert.equal(restored.activeExamScreen, 'ACTIVE');
+    assert.equal(restored.currentExam.timerEnabled, true);
+    assert.equal(restored.currentExam.timerDurationSec, 900);
+    assert.equal(restored.currentExam.timerEndsAt, 1800000900000);
     assert.equal(restored.currentExam.currentIndex, 1);
     assert.equal(restored.currentExam.userAnswers[0], 2);
     assert.equal(restored.currentExam.flagged.has(1), true);

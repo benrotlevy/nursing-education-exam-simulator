@@ -9,7 +9,11 @@ import {
   EXAM_DOMAINS,
   OPTION_LETTERS,
 } from '../../config.js';
-import { computeExamDomainBreakdown } from '../../domain/exam-session.js';
+import {
+  computeExamDomainBreakdown,
+  formatExamCountdown,
+  getExamTimerUrgency,
+} from '../../domain/exam-session.js';
 import { formatQuestionAttemptsBadge, getDomainMeta } from '../../domain/question-pool.js';
 import { getQuestionAttemptCount, getShuffledQuestionOptions } from '../../domain/shuffle.js';
 import { escapeHTML } from '../../ui/dom.js';
@@ -117,7 +121,11 @@ export function renderActiveExamQuestion({ document = globalThis.document, exam 
   if (catEl) catEl.textContent = q.category || 'כללי';
 
   const srcEl = document?.getElementById('examQSource');
-  if (srcEl) srcEl.textContent = q.source || 'שחזור מבחן';
+  if (srcEl) {
+    srcEl.textContent = q.source || 'שחזור מבחן';
+    srcEl.hidden = true;
+    srcEl.style.display = 'none';
+  }
 
   const unverifiedEl = document?.getElementById('examQUnverified');
   if (unverifiedEl) {
@@ -229,6 +237,42 @@ export function renderExamQuickGrid({ document = globalThis.document, exam } = {
 
     grid.appendChild(cell);
   });
+}
+
+export function renderExamTimerBadge({
+  document = globalThis.document,
+  exam,
+  now = Date.now(),
+} = {}) {
+  const badge = document?.getElementById('examTimerBadge');
+  const valueEl = document?.getElementById('examTimerValue');
+  const enabled = Boolean(exam?.timerEnabled && exam?.timerEndsAt);
+
+  if (!enabled) {
+    if (badge) {
+      badge.hidden = true;
+      badge.classList.remove('is-warning', 'is-critical');
+    }
+    return { enabled: false, remainingSec: 0 };
+  }
+
+  const remainingMs = Math.max(0, Number(exam.timerEndsAt) - Number(now));
+  const remainingSec = Math.ceil(remainingMs / 1000);
+  const urgency = getExamTimerUrgency(remainingSec);
+
+  if (valueEl) {
+    valueEl.textContent = formatExamCountdown(remainingSec);
+  } else if (badge) {
+    badge.textContent = `⏱️ ${formatExamCountdown(remainingSec)}`;
+  }
+
+  if (badge) {
+    badge.hidden = false;
+    badge.classList.toggle('is-warning', urgency === 'warning');
+    badge.classList.toggle('is-critical', urgency === 'critical');
+  }
+
+  return { enabled: true, remainingSec };
 }
 
 export function updateQuickGridActive({ document = globalThis.document, currentIndex = 0 } = {}) {
@@ -370,9 +414,10 @@ export function renderExamReviewList({
         .join('');
 
       const domShortName = q.domain ? domainShortByName.get(q.domain) : null;
+      const srcPart = q.source ? ` &bull; ${escapeHTML(q.source)}` : '';
       const metaLabel = domShortName
-        ? `שאלה ${idx + 1} &bull; ${escapeHTML(domShortName)} &bull; ${escapeHTML(q.category)}`
-        : `שאלה ${idx + 1} &bull; ${escapeHTML(q.category)}`;
+        ? `שאלה ${idx + 1} &bull; ${escapeHTML(domShortName)} &bull; ${escapeHTML(q.category)}${srcPart}`
+        : `שאלה ${idx + 1} &bull; ${escapeHTML(q.category)}${srcPart}`;
 
       return `
         <div class="review-item ${isCorrect ? 'was-correct' : 'was-wrong'}">

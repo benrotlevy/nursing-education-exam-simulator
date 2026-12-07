@@ -62,10 +62,17 @@ test.describe('Characterization E2E Suite (Laptop, Tablet, Pixel 10 Pro XL, Gala
       String(TOTAL_CATALOG_QUESTIONS)
     );
 
+    // Enable optional government exam pace countdown timer before starting
+    await page.locator('#examTimerPaceLabel').click();
+    await expect(page.locator('#examTimerPaceOption')).toBeChecked();
+
     // Start 10-question exam
     await page.locator('#screenExamSetup button.btn-primary').click();
     await expect(page.locator('#screenActiveExam')).toBeVisible();
     await expect(page.locator('#examProgressCount')).toContainText('1 מתוך 10');
+    await expect(page.locator('#examQSource')).toBeHidden();
+    await expect(page.locator('#examTimerBadge')).toBeVisible();
+    await expect(page.locator('#examTimerValue')).toHaveText(/^(15:00|14:5\d)$/);
 
     // Select first option
     const firstOption = page.locator('#examOptionsContainer .option-item').first();
@@ -91,6 +98,7 @@ test.describe('Characterization E2E Suite (Laptop, Tablet, Pixel 10 Pro XL, Gala
     await page.locator('#appModalConfirmBtn').click();
 
     await expect(page.locator('#screenExamResults')).toBeVisible();
+    await expect(page.locator('#examTimerBadge')).toBeHidden();
     await expect(page.locator('#resTotalCount')).toHaveText('10');
     await expect(page.locator('#examReviewList .expl-rationale-block').first()).toBeAttached();
   });

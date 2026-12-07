@@ -20,6 +20,7 @@ import {
   renderActiveExamQuestion,
   renderExamQuickGrid,
   renderExamResultsView,
+  renderExamTimerBadge,
 } from './exam-view.js';
 
 export function createExamController({
@@ -30,12 +31,72 @@ export function createExamController({
   toast,
   confirmAction,
   onProgressChanged,
+  setIntervalFn = globalThis.setInterval,
+  clearIntervalFn = globalThis.clearInterval,
+  nowFn = () => Date.now(),
 } = {}) {
+  let examTimerInterval = null;
+
+  function stopExamTimer() {
+    if (examTimerInterval !== null) {
+      clearIntervalFn(examTimerInterval);
+      examTimerInterval = null;
+    }
+  }
+
+  function startExamTimer() {
+    stopExamTimer();
+    const state = store.getState();
+    const exam = state.currentExam;
+    if (state.activeExamScreen !== 'ACTIVE' || !exam?.timerEnabled || !exam?.timerEndsAt) {
+      renderExamTimerBadge({ document, exam: null, now: nowFn() });
+      return;
+    }
+
+    const tick = () => {
+      const curState = store.getState();
+      if (curState.activeExamScreen !== 'ACTIVE' || !curState.currentExam?.timerEnabled) {
+        stopExamTimer();
+        renderExamTimerBadge({ document, exam: null, now: nowFn() });
+        return;
+      }
+      const { remainingSec } = renderExamTimerBadge({
+        document,
+        exam: curState.currentExam,
+        now: nowFn(),
+      });
+      if (remainingSec <= 0) {
+        stopExamTimer();
+        toast?.showToast('⏱️ הזמן שהוקצב למבחן הסתיים — המבחן הוגש אוטומטית.');
+        submitExam();
+      }
+    };
+
+    tick();
+    if (examTimerInterval === null && store.getState().activeExamScreen === 'ACTIVE') {
+      examTimerInterval = setIntervalFn(tick, 1000);
+    }
+  }
+
   function syncBlueprintNoticeUI() {
     const notice = document?.getElementById('examBlueprintNotice');
-    if (!notice) return;
     const checkedRadio = document?.querySelector('input[name="examCount"]:checked');
-    notice.style.display = checkedRadio?.value === 'BLUEPRINT_100' ? 'block' : 'none';
+    const val = checkedRadio?.value || '10';
+    if (notice) {
+      notice.style.display = val === 'BLUEPRINT_100' ? 'block' : 'none';
+    }
+    const paceLabel = document?.getElementById('examTimerPaceLabel');
+    if (paceLabel) {
+      const minutesByChoice = {
+        10: '15 דק׳',
+        25: '38 דק׳',
+        50: '75 דק׳',
+        100: '150 דק׳',
+        BLUEPRINT_100: '150 דק׳',
+      };
+      const paceText = minutesByChoice[val] || '1.5 דק׳ לשאלה';
+      paceLabel.textContent = `⏱️ שעון מבחן ממשלתי (${paceText})`;
+    }
   }
 
   function syncActiveExamDOM() {
@@ -48,6 +109,15 @@ export function createExamController({
     const latestState = store.getState();
     renderExamQuickGrid({ document, exam: latestState.currentExam });
     renderActiveExamQuestion({ document, exam: latestState.currentExam });
+    if (latestState.activeExamScreen === 'ACTIVE' && latestState.currentExam?.timerEnabled) {
+      if (examTimerInterval === null) {
+        startExamTimer();
+      } else {
+        renderExamTimerBadge({ document, exam: latestState.currentExam, now: nowFn() });
+      }
+    } else {
+      renderExamTimerBadge({ document, exam: null, now: nowFn() });
+    }
     router.updateMobileSectionIndicator('exam');
   }
 
@@ -57,6 +127,8 @@ export function createExamController({
     const rawTopicVal = document?.getElementById('examCategorySelect')?.value || 'ALL';
     const checkedRadio = document?.querySelector('input[name="examCount"]:checked');
     const countVal = checkedRadio ? checkedRadio.value : '10';
+    const timerMode =
+      document?.querySelector('input[name="examTimerMode"]:checked')?.value || 'NONE';
     const isBlueprint = countVal === 'BLUEPRINT_100';
     const parsedTopic = isBlueprint
       ? { domain: 'ALL', category: 'ALL' }
@@ -72,6 +144,8 @@ export function createExamController({
       cluster: parsedTopic.cluster,
       countChoice: countVal,
       blueprintMode: isBlueprint,
+      timerMode,
+      now: nowFn(),
       questionAttempts: state.userStats?.questionAttempts,
     });
 
@@ -97,6 +171,9 @@ export function createExamController({
     storage.saveExamSession('ACTIVE', cachedExam);
     router.switchTab('exam');
     syncActiveExamDOM();
+    if (cachedExam.timerEnabled) {
+      startExamTimer();
+    }
     return true;
   }
 
@@ -186,6 +263,8 @@ export function createExamController({
   }
 
   function submitExam() {
+    stopExamTimer();
+    renderExamTimerBadge({ document, exam: null, now: nowFn() });
     const state = store.getState();
     const graded = gradeExamSession({
       exam: state.currentExam,
@@ -245,12 +324,17 @@ export function createExamController({
   }
 
   function resetExamToSetup() {
+    stopExamTimer();
+    renderExamTimerBadge({ document, exam: null, now: nowFn() });
     const emptyExam = {
       isSavedExam: false,
       savedExamId: null,
       savedExamTitle: null,
       isBlueprint: false,
       blueprintMeta: null,
+      timerEnabled: false,
+      timerDurationSec: 0,
+      timerEndsAt: null,
       questions: [],
       currentIndex: 0,
       userAnswers: {},
@@ -287,11 +371,18 @@ export function createExamController({
     storage.saveExamSession('ACTIVE', cachedExam);
     router.switchTab('exam');
     syncActiveExamDOM();
+    if (cachedExam.timerEnabled) {
+      startExamTimer();
+    }
     return true;
   }
 
   function renderRestoredResultsIfAny() {
     const state = store.getState();
+    if (state.activeExamScreen === 'ACTIVE' && state.currentExam?.timerEnabled) {
+      startExamTimer();
+      return;
+    }
     if (state.activeExamScreen === 'RESULTS' && state.currentExam?.questions?.length > 0) {
       const total = state.currentExam.questions.length;
       let correctCount = 0;

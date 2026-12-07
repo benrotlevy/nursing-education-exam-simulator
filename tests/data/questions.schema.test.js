@@ -391,6 +391,22 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
         );
       }
     }
+
+    // Psychometric length-bias guard: correct option must not systematically be the longest option
+    if (label === 'runtimeCatalog') {
+      const longestCorrectCount = questions.filter((q) => {
+        const correctLen = String(q.options[q.correctIndex] || '').length;
+        const maxOtherLen = Math.max(
+          ...q.options.filter((_, idx) => idx !== q.correctIndex).map((o) => String(o || '').length)
+        );
+        return correctLen > maxOtherLen;
+      }).length;
+      const ratio = longestCorrectCount / questions.length;
+      assert.ok(
+        ratio <= 0.34,
+        `[${label}] Psychometric length bias too high: ${longestCorrectCount}/${questions.length} (${(ratio * 100).toFixed(1)}%) > 34% limit`
+      );
+    }
   }
 
   it('Check 4: Schema, syllabus-alignment & pedagogical invariants (DATA-01..DATA-05)', () => {

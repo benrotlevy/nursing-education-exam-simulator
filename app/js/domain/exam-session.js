@@ -14,6 +14,41 @@ import {
 import { filterQuestionsPool, getClusterMeta, parseTopicFilterValue } from './question-pool.js';
 import { recordMistakeAddition, recordMistakeRemoval } from './sync-merge.js';
 
+export const EXAM_SECONDS_PER_QUESTION = 90;
+
+/**
+ * Computes countdown timer duration in seconds based on selected timer mode (`NONE` | `MOH_PACE`).
+ */
+export function computeExamTimerDurationSec(questionCount, timerMode = 'NONE') {
+  if (timerMode !== 'MOH_PACE') return 0;
+  const count = Math.max(0, Math.floor(Number(questionCount) || 0));
+  if (count === 0) return 0;
+  return Math.max(60, Math.round(count * EXAM_SECONDS_PER_QUESTION));
+}
+
+/**
+ * Formats remaining countdown seconds into `MM:SS` or `H:MM:SS`.
+ */
+export function formatExamCountdown(remainingSec) {
+  const safeSec = Math.max(0, Math.floor(Number(remainingSec) || 0));
+  const hours = Math.floor(safeSec / 3600);
+  const mins = Math.floor((safeSec % 3600) / 60);
+  const secs = safeSec % 60;
+  const mm = String(mins).padStart(2, '0');
+  const ss = String(secs).padStart(2, '0');
+  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+/**
+ * Returns urgency tier (`normal` | `warning` | `critical`) for countdown styling.
+ */
+export function getExamTimerUrgency(remainingSec) {
+  const safeSec = Math.max(0, Math.floor(Number(remainingSec) || 0));
+  if (safeSec <= 300) return 'critical';
+  if (safeSec <= 600) return 'warning';
+  return 'normal';
+}
+
 /**
  * Allocates exact question counts across the 5 official exam domains proportionally
  * using largest-remainder rounding (e.g., 100 -> 40/22/20/9/9, 50 -> 20/11/10/5/4).
@@ -202,6 +237,8 @@ export function createExamSession({
   cluster = 'ALL',
   countChoice = '10',
   blueprintMode = false,
+  timerMode = 'NONE',
+  now = Date.now(),
   questionAttempts = {},
   rng = Math.random,
 } = {}) {
@@ -276,6 +313,10 @@ export function createExamSession({
     selectedQuestions = shuffleArray(picked, rng);
   }
 
+  const timerDurationSec = computeExamTimerDurationSec(selectedQuestions.length, timerMode);
+  const timerEnabled = timerDurationSec > 0;
+  const timerEndsAt = timerEnabled ? Number(now) + timerDurationSec * 1000 : null;
+
   return {
     ok: true,
     exam: {
@@ -284,6 +325,9 @@ export function createExamSession({
       savedExamTitle: null,
       isBlueprint,
       blueprintMeta,
+      timerEnabled,
+      timerDurationSec,
+      timerEndsAt,
       questions: selectedQuestions,
       currentIndex: 0,
       userAnswers: {},
@@ -578,6 +622,9 @@ export function createRetryWrongExamSession(exam, rng = Math.random) {
       isSavedExam: false,
       savedExamId: null,
       savedExamTitle: null,
+      timerEnabled: false,
+      timerDurationSec: 0,
+      timerEndsAt: null,
       questions: shuffleArray(wrongList, rng),
       currentIndex: 0,
       userAnswers: {},
