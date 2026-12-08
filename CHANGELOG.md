@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.11.1] - 2026-12-08
+
+### Fixed & Improved
+
+- **Exam-Hard Distractor Explanation Alignment (`q_1123`–`q_1182`) & `q_1125` Clarification**:
+  - Clarified `q_1125` Option 1 (`"לאשר לה לחקור את הפרוטוקול עצמאית ולהדריך את המטופל ללא בקרה צמודה..."`) so the absence of preceptor verification/supervision is explicit, and expanded its distractor rationale to explain directly why unsupervised protocol study + patient discharge teaching violates SDL safety when critical gaps were already identified (`correctIndex: 0` unchanged).
+  - Updated all `180` distractor explanation bullets (`• ניתוח המסיחים:`) across all `60` Exam-Hard vignettes (`q_1123`–`q_1182`) to begin with a verbatim opening quote (`"..."`) of each corresponding wrong option, making it effortless to match explanations back to shuffled options.
+  - Added an automated verbatim distractor-prefix integrity check in [`tests/data/questions.schema.test.js`](tests/data/questions.schema.test.js), rebuilt & AES-256-GCM re-encrypted [`app/data/questions.enc.json`](app/data/questions.enc.json) + [`app/data/questions-demo.json`](app/data/questions-demo.json), and bumped [`app/sw.js`](app/sw.js) cache to `nursing-exam-sim-v2.11.1` with zero ID or answer-key changes.
+
+---
+
 ## [2.11.0] - 2026-12-08
 
 ### Added

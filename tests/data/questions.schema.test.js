@@ -395,6 +395,29 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
           `[runtimeCatalog] Hard question count mismatch for "${dom}": got ${count}, expected ${hardDomainTargets[i]}`
         );
       });
+      if (hasLocalPlaintextCatalogs) {
+        for (const hq of hardQuestions) {
+          const { distractors } = parseExplanationComponents(hq.detailedExplanation);
+          assert.equal(
+            distractors.length,
+            3,
+            `[runtimeCatalog] Expected 3 parsed distractor bullets on hard question ${hq.id}, got ${distractors.length}`
+          );
+          const wrongOpts = hq.options.filter((_, idx) => idx !== hq.correctIndex);
+          wrongOpts.forEach((optText, k) => {
+            const match = distractors[k].match(/^"(.+?)"\s*:/);
+            assert.ok(
+              match,
+              `[runtimeCatalog] Hard question ${hq.id} distractor bullet ${k} must start with quoted option prefix`
+            );
+            const prefixCore = match[1].endsWith('...') ? match[1].slice(0, -3) : match[1];
+            assert.ok(
+              optText.startsWith(prefixCore),
+              `[runtimeCatalog] Hard question ${hq.id} distractor bullet ${k} prefix does not match option verbatim`
+            );
+          });
+        }
+      }
     }
 
     // Ensure sufficient pool depth in every official domain for a full 40/22/20/9/9 exam
