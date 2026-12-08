@@ -288,6 +288,7 @@ export function filterQuestionsPool({
   cluster = 'ALL',
   mistakesOnly = false,
   mistakes = new Set(),
+  difficulty = 'ALL',
 } = {}) {
   let pool = getActiveQuestionPool(allQuestions, savedExams);
 
@@ -326,6 +327,10 @@ export function filterQuestionsPool({
   if (mistakesOnly) {
     const mistakeSet = mistakes instanceof Set ? mistakes : new Set(mistakes);
     pool = pool.filter((q) => mistakeSet.has(q.id));
+  }
+
+  if (difficulty === 'HARD') {
+    pool = pool.filter((q) => q.difficulty === 'hard');
   }
 
   return pool;

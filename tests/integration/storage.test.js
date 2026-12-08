@@ -105,6 +105,7 @@ describe('app/js/core/storage.js — Persistence & Corrupt-JSON Resilience (SYNC
       questions: sampleQuestions,
       currentIndex: 1,
       mistakesOnly: true,
+      difficultyFilter: 'HARD',
       selectedCategory: 'משוב, הערכה ורפלקציה',
       userAnswers: { 0: 1 },
       eliminated: { 1: new Set([0, 2]) },
@@ -115,6 +116,7 @@ describe('app/js/core/storage.js — Persistence & Corrupt-JSON Resilience (SYNC
     assert.ok(restoredStudy);
     assert.equal(restoredStudy.currentIndex, 1);
     assert.equal(restoredStudy.mistakesOnly, true);
+    assert.equal(restoredStudy.difficultyFilter, 'HARD');
     assert.equal(restoredStudy.selectedCategory, 'משוב, הערכה ורפלקציה');
     assert.equal(restoredStudy.eliminated[1] instanceof Set, true);
     assert.equal(restoredStudy.eliminated[1].has(0), true);

@@ -415,9 +415,10 @@ export function renderExamReviewList({
 
       const domShortName = q.domain ? domainShortByName.get(q.domain) : null;
       const srcPart = q.source ? ` &bull; ${escapeHTML(q.source)}` : '';
+      const diffPart = q.difficulty === 'hard' ? ' &bull; 🔥 רמה מתקדמת' : '';
       const metaLabel = domShortName
-        ? `שאלה ${idx + 1} &bull; ${escapeHTML(domShortName)} &bull; ${escapeHTML(q.category)}${srcPart}`
-        : `שאלה ${idx + 1} &bull; ${escapeHTML(q.category)}${srcPart}`;
+        ? `שאלה ${idx + 1} &bull; ${escapeHTML(domShortName)} &bull; ${escapeHTML(q.category)}${srcPart}${diffPart}`
+        : `שאלה ${idx + 1} &bull; ${escapeHTML(q.category)}${srcPart}${diffPart}`;
 
       return `
         <div class="review-item ${isCorrect ? 'was-correct' : 'was-wrong'}">

@@ -141,6 +141,8 @@ test.describe('Characterization E2E Suite (Laptop, Tablet, Pixel 10 Pro XL, Gala
     await expect(page.locator('#studyExplanationBox')).toBeVisible();
     await expect(page.locator('#studyOptionsContainer .btn-eliminate-option')).toHaveCount(0);
 
+    await expect(page.locator('#btnStudyHardOnly')).toBeDisabled();
+
     // Click Copy for AI button
     await page.locator('#btnCopyStudyAI').click();
     expect(alertFired).toBe(false);
@@ -264,10 +266,19 @@ test.describe('Characterization E2E Suite (Laptop, Tablet, Pixel 10 Pro XL, Gala
     expect(scriptSrcDirective).toContain("'self'");
     expect(scriptSrcDirective).not.toContain("'unsafe-inline'");
 
-    // 3. Answer a question in Study Mode so a category has >= 1 answered, then test Practice Weakest Category [STATS-03]
+    // 3. Verify Exam-Hard Study filter (60 items + badge), answer a question, then test Practice Weakest Category [STATS-03]
     const viewport = page.viewportSize();
     const isSmartphone = viewport && viewport.width <= 640;
     await page.locator(isSmartphone ? '#bNavStudy' : '#tabStudy').click();
+    const studyHardBtn = page.locator('#btnStudyHardOnly');
+    await expect(studyHardBtn).toBeEnabled();
+    await expect(page.locator('#studyHardCount')).toHaveText('60');
+    await studyHardBtn.click();
+    await expect(studyHardBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#studyTotalCount')).toHaveText('60');
+    await expect(page.locator('#studyQDifficulty')).toBeVisible();
+    await studyHardBtn.click();
+    await expect(studyHardBtn).toHaveAttribute('aria-pressed', 'false');
     await page.locator('#studyOptionsContainer .option-item').first().click();
 
     await page.locator(isSmartphone ? '#bNavStats' : '#tabStats').click();

@@ -314,4 +314,29 @@ describe('tests/dom/study-filters.test.js — Study Filter Dynamic Re-indexing &
       0
     );
   });
+
+  it('toggles #btnStudyHardOnly filter, updates #studyHardCount, and shows #studyQDifficulty badge on hard items', () => {
+    const base = createTestQuestions();
+    const withHard = base.map((q, i) => (i < 4 ? { ...q, difficulty: 'hard' } : q));
+    const { document, app } = setupStudyDOMEnv(withHard);
+
+    assert.equal(document.getElementById('studyHardCount').textContent, '4');
+    assert.equal(document.getElementById('examHardCount').textContent, '4');
+
+    const btnHard = document.getElementById('btnStudyHardOnly');
+    assert.equal(btnHard.getAttribute('aria-pressed'), 'false');
+    btnHard.click();
+
+    const hardStudy = app.store.getState().currentStudy;
+    assert.equal(hardStudy.difficultyFilter, 'HARD');
+    assert.equal(hardStudy.questions.length, 4);
+    assert.equal(btnHard.getAttribute('aria-pressed'), 'true');
+    assert.equal(btnHard.classList.contains('btn-primary'), true);
+    assert.equal(document.getElementById('studyTotalCount').textContent, '4');
+    assert.equal(document.getElementById('studyQDifficulty').hidden, false);
+
+    btnHard.click();
+    assert.equal(app.store.getState().currentStudy.difficultyFilter, 'ALL');
+    assert.equal(app.store.getState().currentStudy.questions.length, withHard.length);
+  });
 });

@@ -25,9 +25,11 @@ export function createStudyDeck({
   selectedDomain = 'ALL',
   selectedCluster = 'ALL',
   mistakesOnly = false,
+  difficultyFilter = 'ALL',
   questionAttempts = {},
   rng = Math.random,
 } = {}) {
+  const normalizedDifficulty = difficultyFilter === 'HARD' ? 'HARD' : 'ALL';
   const parsed = parseTopicFilterValue(selectedCategory);
   const explicitClusterMeta =
     selectedCluster && selectedCluster !== 'ALL' ? getClusterMeta(selectedCluster) : null;
@@ -55,12 +57,14 @@ export function createStudyDeck({
     category: mistakesOnly ? 'ALL' : effectiveCategory,
     mistakesOnly: Boolean(mistakesOnly),
     mistakes,
+    difficulty: normalizedDifficulty,
   });
 
   return {
     questions: orderQuestionsByAttempts(pool, questionAttempts, rng),
     currentIndex: 0,
     mistakesOnly: Boolean(mistakesOnly),
+    difficultyFilter: normalizedDifficulty,
     selectedCategory: selectedCategory || 'ALL',
     shuffledOptionsCache: {},
     eliminated: {},

@@ -137,6 +137,16 @@
   border: 1px solid #fde68a;
 }
 
+.badge-difficulty-hard {
+  background: #fff7ed;
+  color: #9a3412;
+  border: 1px solid #fed7aa;
+}
+
+.badge-difficulty-hard[hidden] {
+  display: none;
+}
+
 .badge-attempts {
   border: 1px solid transparent;
 }

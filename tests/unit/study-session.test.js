@@ -156,4 +156,17 @@ describe('app/js/domain/study-session.js — Study Deck, Immediate Feedback & Wr
     const afterAnswerToggle = toggleEliminateStudyOption(answered, 0);
     assert.equal(afterAnswerToggle, answered);
   });
+
+  it('filters Study Mode deck cleanly to hard questions when difficultyFilter is HARD', () => {
+    const hardDeck = createStudyDeck({
+      allQuestions,
+      difficultyFilter: 'HARD',
+    });
+    assert.equal(hardDeck.difficultyFilter, 'HARD');
+    assert.equal(hardDeck.questions.length, 60);
+    assert.equal(
+      hardDeck.questions.every((q) => q.difficulty === 'hard'),
+      true
+    );
+  });
 });

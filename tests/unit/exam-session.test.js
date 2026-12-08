@@ -285,4 +285,27 @@ describe('app/js/domain/exam-session.js — Exam Lifecycle & Grading (EXAM-01..E
     assert.equal(timed.exam.timerDurationSec, 900);
     assert.equal(timed.exam.timerEndsAt, 1000000 + 900 * 1000);
   });
+
+  it('filters exams to hard difficulty only and guards empty filtered hard pools', () => {
+    const hardRes = createExamSession({
+      allQuestions,
+      countChoice: '25',
+      difficulty: 'HARD',
+    });
+    assert.equal(hardRes.ok, true);
+    assert.equal(hardRes.exam.questions.length, 25);
+    assert.equal(
+      hardRes.exam.questions.every((q) => q.difficulty === 'hard'),
+      true
+    );
+
+    const emptyHardRes = createExamSession({
+      allQuestions: allQuestions.filter((q) => q.difficulty !== 'hard'),
+      countChoice: '10',
+      difficulty: 'HARD',
+    });
+    assert.equal(emptyHardRes.ok, false);
+    assert.equal(emptyHardRes.reason, 'EMPTY_POOL');
+    assert.match(emptyHardRes.message, /שאלות אתגר/);
+  });
 });

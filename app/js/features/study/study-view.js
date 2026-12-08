@@ -104,6 +104,13 @@ export function syncStudyFilterControls({ document = globalThis.document, study 
       btnMistakes.classList.add('btn-outline');
     }
   }
+  const btnHard = document?.getElementById('btnStudyHardOnly');
+  if (btnHard) {
+    const isHard = study.difficultyFilter === 'HARD';
+    btnHard.classList.toggle('btn-primary', isHard);
+    btnHard.classList.toggle('btn-outline', !isHard);
+    btnHard.setAttribute('aria-pressed', isHard ? 'true' : 'false');
+  }
 }
 
 export function renderStudyQuestionView({
@@ -118,6 +125,7 @@ export function renderStudyQuestionView({
   if (totalCountEl) totalCountEl.textContent = String(total);
 
   const attemptsEl = document?.getElementById('studyQAttempts');
+  const diffEl = document?.getElementById('studyQDifficulty');
   const unseenEl = document?.getElementById('studyUnseenBadge');
 
   const box = document?.getElementById('studyExplanationBox');
@@ -125,14 +133,19 @@ export function renderStudyQuestionView({
   if (total === 0) {
     box?.classList.remove('visible');
     if (attemptsEl) attemptsEl.style.display = 'none';
+    if (diffEl) diffEl.hidden = true;
     if (unseenEl) unseenEl.style.display = 'none';
     const curIdxEl = document?.getElementById('studyCurrentIndex');
     if (curIdxEl) curIdxEl.textContent = '0';
     const qTextEl = document?.getElementById('studyQText');
     if (qTextEl) {
-      qTextEl.textContent = study.mistakesOnly
-        ? 'מאגר הטעויות שלך ריק כרגע! כל הכבוד 🎉'
-        : 'אין שאלות בקטגוריה זו.';
+      if (study.mistakesOnly) {
+        qTextEl.textContent = 'מאגר הטעויות שלך ריק כרגע! כל הכבוד 🎉';
+      } else if (study.difficultyFilter === 'HARD') {
+        qTextEl.textContent = 'אין שאלות אתגר בסינון הנוכחי.';
+      } else {
+        qTextEl.textContent = 'אין שאלות בקטגוריה זו.';
+      }
     }
     const container = document?.getElementById('studyOptionsContainer');
     if (container) container.innerHTML = '';
@@ -178,6 +191,10 @@ export function renderStudyQuestionView({
     attemptsEl.textContent = badge.text;
     attemptsEl.classList.toggle('is-unseen', badge.isUnseen);
     attemptsEl.classList.toggle('is-practiced', !badge.isUnseen);
+  }
+
+  if (diffEl) {
+    diffEl.hidden = q.difficulty !== 'hard';
   }
 
   const unverifiedEl = document?.getElementById('studyQUnverified');

@@ -205,7 +205,7 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
 
     assert.equal(runtimePayload.schemaVersion, 2);
     assert.equal(runtimePayload.totalQuestions, TOTAL_CATALOG_QUESTIONS);
-    assert.equal(sourceQuestions.length, 1122);
+    assert.equal(sourceQuestions.length, 1182);
 
     for (const q of sourceQuestions) {
       assert.ok(
@@ -370,7 +370,29 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
         false,
         `[${label}] Unstripped literature source line on ${q.id}`
       );
+      assert.ok(
+        q.difficulty === undefined || q.difficulty === 'hard',
+        `[${label}] Invalid difficulty on ${q.id}: ${q.difficulty}`
+      );
     });
+
+    const hardQuestions = questions.filter((q) => q.difficulty === 'hard');
+    assert.ok(
+      hardQuestions.length >= 60,
+      `[${label}] Expected >= 60 hard questions, found ${hardQuestions.length}`
+    );
+    if (label === 'runtimeCatalog') {
+      assert.equal(hardQuestions.length, 60, '[runtimeCatalog] Expected exact 60 hard questions');
+      const hardDomainTargets = [24, 13, 12, 6, 5];
+      VALID_DOMAINS.forEach((dom, i) => {
+        const count = hardQuestions.filter((q) => q.domain === dom).length;
+        assert.equal(
+          count,
+          hardDomainTargets[i],
+          `[runtimeCatalog] Hard question count mismatch for "${dom}": got ${count}, expected ${hardDomainTargets[i]}`
+        );
+      });
+    }
 
     // Ensure sufficient pool depth in every official domain for a full 40/22/20/9/9 exam
     const blueprintMins = [40, 22, 20, 9, 9];

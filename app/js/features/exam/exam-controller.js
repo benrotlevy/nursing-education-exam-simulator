@@ -127,6 +127,10 @@ export function createExamController({
     const rawTopicVal = document?.getElementById('examCategorySelect')?.value || 'ALL';
     const checkedRadio = document?.querySelector('input[name="examCount"]:checked');
     const countVal = checkedRadio ? checkedRadio.value : '10';
+    const difficulty =
+      document?.querySelector('input[name="examDifficulty"]:checked')?.value === 'HARD'
+        ? 'HARD'
+        : 'ALL';
     const timerMode =
       document?.querySelector('input[name="examTimerMode"]:checked')?.value || 'NONE';
     const isBlueprint = countVal === 'BLUEPRINT_100';
@@ -144,6 +148,7 @@ export function createExamController({
       cluster: parsedTopic.cluster,
       countChoice: countVal,
       blueprintMode: isBlueprint,
+      difficulty,
       timerMode,
       now: nowFn(),
       questionAttempts: state.userStats?.questionAttempts,

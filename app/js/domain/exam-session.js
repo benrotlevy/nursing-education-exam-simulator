@@ -237,6 +237,7 @@ export function createExamSession({
   cluster = 'ALL',
   countChoice = '10',
   blueprintMode = false,
+  difficulty = 'ALL',
   timerMode = 'NONE',
   now = Date.now(),
   questionAttempts = {},
@@ -245,6 +246,7 @@ export function createExamSession({
   const isMistakesOnly = countChoice === 'MISTAKES_ONLY';
   const isBlueprint =
     !isMistakesOnly && (Boolean(blueprintMode) || countChoice === 'BLUEPRINT_100');
+  const normalizedDifficulty = difficulty === 'HARD' ? 'HARD' : 'ALL';
 
   const parsedTopic = parseTopicFilterValue(category);
   const effectiveDomain =
@@ -269,6 +271,7 @@ export function createExamSession({
     cluster: effectiveCluster,
     mistakesOnly: isMistakesOnly,
     mistakes,
+    difficulty: normalizedDifficulty,
   });
 
   if (isMistakesOnly && pool.length === 0) {
@@ -280,6 +283,14 @@ export function createExamSession({
   }
 
   if (pool.length === 0) {
+    if (normalizedDifficulty === 'HARD') {
+      return {
+        ok: false,
+        reason: 'EMPTY_POOL',
+        message:
+          'אין שאלות אתגר זמינות בסינון הנוכחי (ייתכן שהן שמורות במבחן נעול או שאין התאמה לנושא שנבחר).',
+      };
+    }
     return {
       ok: false,
       reason: 'EMPTY_POOL',

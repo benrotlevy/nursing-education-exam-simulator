@@ -102,6 +102,7 @@ export function createStudyController({
   function initStudyMode({
     selectedCategory = store.getState().currentStudy?.selectedCategory || 'ALL',
     mistakesOnly = Boolean(store.getState().currentStudy?.mistakesOnly),
+    difficultyFilter = store.getState().currentStudy?.difficultyFilter || 'ALL',
     activeView = store.getState().currentStudy?.activeView || 'PRACTICE',
   } = {}) {
     const state = store.getState();
@@ -113,6 +114,7 @@ export function createStudyController({
         mistakes: state.mistakes,
         selectedCategory,
         mistakesOnly,
+        difficultyFilter,
         questionAttempts: state.userStats?.questionAttempts,
       }),
     };
@@ -131,6 +133,7 @@ export function createStudyController({
     initStudyMode({
       selectedCategory: `${CLUSTER_FILTER_PREFIX}${clusterId}`,
       mistakesOnly: false,
+      difficultyFilter: 'ALL',
       activeView: 'PRACTICE',
     });
     syncStudyDOM();
@@ -156,6 +159,20 @@ export function createStudyController({
     initStudyMode({
       selectedCategory: state.currentStudy.selectedCategory,
       mistakesOnly: nextMistakesOnly,
+    });
+    syncStudyDOM();
+    if (typeof onStudyViewChanged === 'function') {
+      onStudyViewChanged();
+    }
+  }
+
+  function toggleStudyHardOnly() {
+    const state = store.getState();
+    const nextDifficulty = state.currentStudy?.difficultyFilter === 'HARD' ? 'ALL' : 'HARD';
+    initStudyMode({
+      selectedCategory: state.currentStudy?.selectedCategory || 'ALL',
+      mistakesOnly: Boolean(state.currentStudy?.mistakesOnly),
+      difficultyFilter: nextDifficulty,
     });
     syncStudyDOM();
     if (typeof onStudyViewChanged === 'function') {
@@ -270,6 +287,7 @@ export function createStudyController({
     initStudyMode({
       selectedCategory: categoryName,
       mistakesOnly: false,
+      difficultyFilter: 'ALL',
       activeView: 'PRACTICE',
     });
     syncStudyDOM();
@@ -284,6 +302,7 @@ export function createStudyController({
     renderLearningMap,
     onStudyFilterChange,
     toggleStudyMistakesOnly,
+    toggleStudyHardOnly,
     answerStudyQuestion,
     toggleEliminateStudyOption,
     prevStudyQuestion,

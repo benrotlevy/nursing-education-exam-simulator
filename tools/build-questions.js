@@ -103,6 +103,10 @@ export function compileQuestionsDataset(sourceQuestions) {
       questionItem.legacyRescue = true;
     }
 
+    if (raw.difficulty === 'hard') {
+      questionItem.difficulty = 'hard';
+    }
+
     const orig = normalizeOrigExplanation(raw.originalExplanation);
     if (orig) {
       questionItem.originalExplanation = orig;

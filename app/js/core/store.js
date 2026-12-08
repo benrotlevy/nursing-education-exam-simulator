@@ -52,6 +52,7 @@ export function createInitialState() {
       questions: [],
       currentIndex: 0,
       mistakesOnly: false,
+      difficultyFilter: 'ALL',
       selectedCategory: 'ALL',
       shuffledOptionsCache: {},
       eliminated: {},

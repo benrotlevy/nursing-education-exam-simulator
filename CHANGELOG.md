@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.11.0] - 2026-12-08
+
+### Added
+
+- **Phase 2: 60 Exam-Hard Clinical Judgment Vignettes & Difficulty Filter (`ALL` / `HARD`)**:
+  - **60 New High-Difficulty Vignettes (`q_1123`–`q_1182`, `510 -> 570` active questions)**: Authored `60` multi-step clinical judgment and prioritization scenarios in the exact `40/22/20/9/9` Israeli Ministry of Health blueprint domain split (`24` in Domain 1, `13` in Domain 2, `12` in Domain 3, `6` in Domain 4, `5` in Domain 5) covering Israeli clinical preceptorship standards (Smith et al. 2015, O'Connor 2015, 2018 Ethical Code, Sexual Harassment Prevention Law 1998, and Medical Institutions Violence Law 2011) with balanced option lengths and zero breaking changes to any existing `q_001`–`q_1122` record.
+  - **Difficulty Filter in Exam & Study Modes ([`question-pool.js`](app/js/domain/question-pool.js), [`exam-session.js`](app/js/domain/exam-session.js), [`study-session.js`](app/js/domain/study-session.js), [`exam-controller.js`](app/js/features/exam/exam-controller.js), [`study-controller.js`](app/js/features/study/study-controller.js), [`study-view.js`](app/js/features/study/study-view.js), [`exam-view.js`](app/js/features/exam/exam-view.js), [`main.js`](app/js/main.js))**: Added `examDifficulty` (`כל הרמות` vs. `🔥 שאלות אתגר`) in Exam Setup, `#btnStudyHardOnly` toggle and `#studyQDifficulty` (`🔥 רמה מתקדמת`) badge in Study Mode + Exam Results Review, `sessionStorage` Study filter persistence, and Guest Demo Mode lock parity.
+  - Updated `TOTAL_CATALOG_QUESTIONS` to `570`, bumped [`app/sw.js`](app/sw.js) cache to `nursing-exam-sim-v2.11.0`, rebuilt & AES-256-GCM re-encrypted [`app/data/questions.enc.json`](app/data/questions.enc.json) + [`app/data/questions-demo.json`](app/data/questions-demo.json), and added unit, DOM, storage, schema, CI-fixture, and E2E test coverage.
+
+---
+
 ## [2.10.0] - 2026-12-08
 
 ### Improved & Added

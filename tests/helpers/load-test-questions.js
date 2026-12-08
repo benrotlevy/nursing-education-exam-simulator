@@ -1,9 +1,9 @@
 /**
  * Test Catalog Loader (`tests/helpers/load-test-questions.js`)
  *
- * Loads the real active-catalog (510-question) dataset when available locally (`app/data/questions.json`
+ * Loads the real active-catalog (570-question) dataset when available locally (`app/data/questions.json`
  * or decrypted from `app/data/questions.enc.json` via `.secrets/catalog-key.json` /
- * `CATALOG_KEY_BASE64`), and falls back to a deterministic 510-question fixture
+ * `CATALOG_KEY_BASE64`), and falls back to a deterministic 570-question fixture
  * matching exact schema, category, domain, cluster, and source distributions when running in CI.
  */
 
@@ -42,6 +42,7 @@ const SOURCE_DISTRIBUTION = [
   ['שחזור מבחן אמצע ומאי 2025', 3, false],
   ['שחזור מבחן ממשלתי הדרכה קלינית 2021', 3, true],
   ['שחזור מבחן מתכונת עמק יזרעאל נובמבר 2020', 1, true],
+  ['סימולציית אתגר מתקדמת — רמת מבחן ממשלתי (60 שאלות)', 60, false, 'hard'],
 ];
 
 let cachedQuestions = null;
@@ -50,7 +51,7 @@ export function buildDeterministicFixtureQuestions() {
   const result = [];
   let idx = 0;
 
-  for (const [source, count, legacyRescue] of SOURCE_DISTRIBUTION) {
+  for (const [source, count, legacyRescue, difficulty] of SOURCE_DISTRIBUTION) {
     for (let i = 0; i < count; i++) {
       const id = `q_${String(idx + 1).padStart(3, '0')}`;
       const category = CATEGORIES[idx % CATEGORIES.length];
@@ -81,6 +82,9 @@ export function buildDeterministicFixtureQuestions() {
       };
       if (legacyRescue) {
         item.legacyRescue = true;
+      }
+      if (difficulty === 'hard') {
+        item.difficulty = 'hard';
       }
       result.push(item);
       idx += 1;

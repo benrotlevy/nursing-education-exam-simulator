@@ -104,9 +104,20 @@ export function mountApplication({
   function updateHeaderCounter() {
     const state = store.getState();
     const totalCount = state.allQuestions ? state.allQuestions.length : 0;
-    const activeCount = getActiveQuestionPool(state.allQuestions, state.savedExams).length;
+    const activePool = getActiveQuestionPool(state.allQuestions, state.savedExams);
+    const activeCount = activePool.length;
+    const hardCount = activePool.filter((q) => q.difficulty === 'hard').length;
     const quarantinedCount = Math.max(0, totalCount - activeCount);
     const savedCount = state.savedExams ? state.savedExams.length : 0;
+
+    const examHardCountEl = document?.getElementById('examHardCount');
+    if (examHardCountEl) {
+      examHardCountEl.textContent = String(hardCount);
+    }
+    const studyHardCountEl = document?.getElementById('studyHardCount');
+    if (studyHardCountEl) {
+      studyHardCountEl.textContent = String(hardCount);
+    }
 
     const headerEl = document?.getElementById('totalQuestionsHeader');
     if (headerEl) {
@@ -604,7 +615,11 @@ export function mountApplication({
             },
             'auth/signout-clear-local'
           );
-          studyController.initStudyMode({ selectedCategory: 'ALL', mistakesOnly: false });
+          studyController.initStudyMode({
+            selectedCategory: 'ALL',
+            mistakesOnly: false,
+            difficultyFilter: 'ALL',
+          });
           if (store.getState().activeTab === 'study') {
             studyController.syncStudyDOM();
           }
@@ -786,6 +801,28 @@ export function mountApplication({
 
     examController.syncBlueprintNoticeUI();
 
+    const hardLockTitle = 'סינון שאלות אתגר זמין למשתמשים מורשים במאגר המלא בלבד';
+    const hardRadio = document.getElementById('examDifficultyHardOption');
+    if (hardRadio) {
+      hardRadio.disabled = isDemoMode;
+      const hardLabel = hardRadio.closest?.('.pill-option');
+      if (hardLabel) {
+        hardLabel.classList.toggle('is-demo-locked', isDemoMode);
+        hardLabel.title = isDemoMode ? hardLockTitle : '';
+      }
+      if (isDemoMode) {
+        hardRadio.checked = false;
+        const allDiffRadio = document.querySelector?.('input[name="examDifficulty"][value="ALL"]');
+        if (allDiffRadio) allDiffRadio.checked = true;
+      }
+    }
+
+    const studyHardBtn = document.getElementById('btnStudyHardOnly');
+    if (studyHardBtn) {
+      studyHardBtn.disabled = isDemoMode;
+      studyHardBtn.title = isDemoMode ? hardLockTitle : '';
+    }
+
     document.querySelectorAll?.('#domainStatsBars .btn-practice-domain')?.forEach((btn) => {
       btn.disabled = isDemoMode;
       btn.title = isDemoMode ? selectorLockTitle : '';
@@ -873,7 +910,11 @@ export function mountApplication({
     updateHeaderCounter();
 
     const restoredStudy = storage.loadStudySession(questions);
-    if (restoredStudy && (!isDemoMode || restoredStudy.selectedCategory === 'ALL')) {
+    if (
+      restoredStudy &&
+      (!isDemoMode ||
+        (restoredStudy.selectedCategory === 'ALL' && restoredStudy.difficultyFilter !== 'HARD'))
+    ) {
       store.setState({ currentStudy: restoredStudy }, 'app/restore-study');
     } else {
       studyController.initStudyMode();
@@ -983,6 +1024,7 @@ export function mountApplication({
       savedExamsController.releaseSavedExam(el.getAttribute('data-id'));
     },
     'toggle-study-mistakes': () => studyController.toggleStudyMistakesOnly(),
+    'toggle-study-hard': () => studyController.toggleStudyHardOnly(),
     'switch-study-subview': (_event, el) => {
       studyController.setStudySubView(el.getAttribute('data-subview'));
     },

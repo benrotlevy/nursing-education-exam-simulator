@@ -193,6 +193,20 @@
           </div>
         </div>
 
+        <div class="form-group">
+          <label class="form-label">רמת קושי:</label>
+          <div class="pill-group">
+            <label class="pill-option">
+              <input type="radio" name="examDifficulty" value="ALL" checked>
+              <span class="pill-badge">כל הרמות (מאגר מלא)</span>
+            </label>
+            <label class="pill-option">
+              <input type="radio" name="examDifficulty" value="HARD" id="examDifficultyHardOption">
+              <span class="pill-badge" id="examDifficultyHardLabel">🔥 שאלות אתגר (<span id="examHardCount">0</span>)</span>
+            </label>
+          </div>
+        </div>
+
         <button type="button" class="btn btn-primary btn-block" data-action="start-exam">
           🚀 התחל מבחן עכשיו
         </button>
@@ -362,7 +376,7 @@
             <span class="saved-metric-lbl">שאלות שמורות בבידוד</span>
           </div>
           <div class="saved-metric-chip">
-            <span class="saved-metric-num u-text-success" id="savedActivePoolCount">510</span>
+            <span class="saved-metric-num u-text-success" id="savedActivePoolCount">570</span>
             <span class="saved-metric-lbl">שאלות לתרגול יומיומי</span>
           </div>
         </div>
@@ -440,6 +454,9 @@
             <button type="button" class="btn btn-outline" id="btnStudyMistakesOnly" data-action="toggle-study-mistakes">
               🎯 מאגר טעויות (<span id="studyMistakesCount">0</span>)
             </button>
+            <button type="button" class="btn btn-outline" id="btnStudyHardOnly" data-action="toggle-study-hard" aria-pressed="false">
+              🔥 שאלות אתגר (<span id="studyHardCount">0</span>)
+            </button>
           </div>
         </div>
 
@@ -450,6 +467,7 @@
             <span class="badge badge-category" id="studyQCategory">קטגוריה</span>
             <span class="badge badge-source" id="studyQSource">מקור</span>
             <span class="badge badge-attempts is-unseen" id="studyQAttempts">🆕 טרם תורגלה</span>
+            <span class="badge badge-difficulty-hard" id="studyQDifficulty" hidden>🔥 רמה מתקדמת</span>
             <span class="badge badge-unverified" id="studyQUnverified" style="display:none;">פתרון משוער</span>
           </div>
           <div class="q-header-actions">

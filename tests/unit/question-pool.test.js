@@ -53,6 +53,16 @@ describe('app/js/domain/question-pool.js — Quarantine Isolation & Pool Filteri
       mistakes,
     });
     assert.equal(mistakePool.length, 2);
+
+    const hardPool = filterQuestionsPool({
+      allQuestions,
+      difficulty: 'HARD',
+    });
+    assert.equal(hardPool.length, 60);
+    assert.equal(
+      hardPool.every((q) => q.difficulty === 'hard'),
+      true
+    );
   });
 
   it('discovers unique sources and returns available full exams (>=20 questions) excluding already saved [POOL-05]', () => {

@@ -285,6 +285,8 @@ test.describe('ACCESS-CONTROL E2E: Demo Mode, Telegram Approval Request & Encryp
     await expect(page.locator('#examSourceSelect')).toBeDisabled();
     await expect(page.locator('#examCategorySelect')).toBeDisabled();
     await expect(page.locator('#studyCategoryFilter')).toBeDisabled();
+    await expect(page.locator('#examDifficultyHardOption')).toBeDisabled();
+    await expect(page.locator('#btnStudyHardOnly')).toBeDisabled();
     await expect(page.locator('#savedExamSourceSelect')).toBeDisabled();
     const savedAddBtn = page.locator('#savedAddSection button[data-action="add-saved-exam"]');
     await expect(savedAddBtn).toBeDisabled();
@@ -445,6 +447,8 @@ test.describe('ACCESS-CONTROL E2E: Demo Mode, Telegram Approval Request & Encryp
     await expect(page.locator('#examSourceSelect')).toBeEnabled();
     await expect(page.locator('#examCategorySelect')).toBeEnabled();
     await expect(page.locator('#studyCategoryFilter')).toBeEnabled();
+    await expect(page.locator('#examDifficultyHardOption')).toBeEnabled();
+    await expect(page.locator('#btnStudyHardOnly')).toBeEnabled();
     await expect(page.locator('#savedExamSourceSelect')).toBeEnabled();
     await expect(
       page.locator('#savedAddSection button[data-action="add-saved-exam"]')
