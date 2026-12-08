@@ -25,7 +25,10 @@ const runtimePath = path.join(repoRoot, 'app', 'data', 'questions.json');
 const demoPath = path.join(repoRoot, 'app', 'data', 'questions-demo.json');
 const encryptedPath = path.join(repoRoot, 'app', 'data', 'questions.enc.json');
 
-const hasLocalPlaintextCatalogs = fs.existsSync(sourcePath) && fs.existsSync(runtimePath);
+const hasLocalPlaintextCatalogs =
+  process.env.FORCE_CI_FIXTURE !== '1' &&
+  fs.existsSync(sourcePath) &&
+  fs.existsSync(runtimePath);
 const sourceQuestions = hasLocalPlaintextCatalogs
   ? JSON.parse(fs.readFileSync(sourcePath, 'utf8'))
   : null;

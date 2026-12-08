@@ -21,6 +21,16 @@ const ALL_CLUSTERS = EXAM_DOMAINS.flatMap((d) =>
   (d.clusters || []).map((c) => ({ domain: d.name, cluster: c.name }))
 );
 
+const HARD_BLUEPRINT_DOMAIN_COUNTS = [24, 13, 12, 6, 5];
+const HARD_BLUEPRINT_SLOTS = EXAM_DOMAINS.flatMap((dom, domIdx) => {
+  const target = HARD_BLUEPRINT_DOMAIN_COUNTS[domIdx] || 0;
+  const clusters = dom.clusters || [];
+  return Array.from({ length: target }, (_, k) => ({
+    domain: dom.name,
+    cluster: clusters[k % clusters.length].name,
+  }));
+});
+
 const SOURCE_DISTRIBUTION = [
   ['מבחן מסכם בהדרכה קלינית 2023 (הדסה/העברית)', 97, false],
   ['שחזור מבחן ממשלתי 2023 (שחזור חליל)', 82, false],
@@ -50,12 +60,16 @@ let cachedQuestions = null;
 export function buildDeterministicFixtureQuestions() {
   const result = [];
   let idx = 0;
+  let hardIdx = 0;
 
   for (const [source, count, legacyRescue, difficulty] of SOURCE_DISTRIBUTION) {
     for (let i = 0; i < count; i++) {
       const id = `q_${String(idx + 1).padStart(3, '0')}`;
       const category = CATEGORIES[idx % CATEGORIES.length];
-      const { domain, cluster } = ALL_CLUSTERS[idx % ALL_CLUSTERS.length];
+      const { domain, cluster } =
+        difficulty === 'hard'
+          ? HARD_BLUEPRINT_SLOTS[hardIdx++] || ALL_CLUSTERS[idx % ALL_CLUSTERS.length]
+          : ALL_CLUSTERS[idx % ALL_CLUSTERS.length];
       const item = {
         id,
         source,
