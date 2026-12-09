@@ -5,7 +5,7 @@
  */
 
 import { FIREBASE_CONFIG, SCHEMA_VERSION } from '../config.js';
-import { mergeCloudAndLocalProgress } from '../domain/sync-merge.js';
+import { mergeCloudAndLocalProgress, normalizeLastCompletedExam } from '../domain/sync-merge.js';
 
 const FIREBASE_CDN_BASE = 'https://www.gstatic.com/firebasejs/11.0.2';
 
@@ -167,8 +167,12 @@ export function createCloudSyncService({
         userStats: state.userStats,
         savedExams: state.savedExams,
         releasedSavedExams: state.releasedSavedExams,
+        lastCompletedExam: state.lastCompletedExam || null,
       },
-      remote
+      {
+        ...remote,
+        lastCompletedExam: normalizeLastCompletedExam(remote.lastCompletedExam),
+      }
     );
 
     store.setState(
@@ -178,6 +182,7 @@ export function createCloudSyncService({
         userStats: merged.userStats,
         savedExams: merged.savedExams,
         releasedSavedExams: merged.releasedSavedExams,
+        lastCompletedExam: merged.lastCompletedExam || null,
       },
       'cloud-sync/merge-remote'
     );
@@ -188,6 +193,7 @@ export function createCloudSyncService({
         mistakeTimestamps: merged.mistakeTimestamps,
         savedExams: merged.savedExams,
         releasedSavedExams: merged.releasedSavedExams,
+        lastCompletedExam: merged.lastCompletedExam || null,
         userStats: merged.userStats,
       });
     }
@@ -226,6 +232,7 @@ export function createCloudSyncService({
         userStats: state.userStats,
         savedExams: (state.savedExams || []).slice(0, 3),
         releasedSavedExams: state.releasedSavedExams || {},
+        lastCompletedExam: normalizeLastCompletedExam(state.lastCompletedExam),
         updatedAt: new Date().toISOString(),
       };
       await sdk.setDoc(userDocRef, dataToPush, { merge: true });
@@ -292,6 +299,7 @@ export function createCloudSyncService({
         },
         savedExams: (state.savedExams || []).slice(0, 3),
         releasedSavedExams: state.releasedSavedExams || {},
+        lastCompletedExam: null,
         updatedAt: new Date().toISOString(),
       });
       if (typeof onSyncFlash === 'function') {

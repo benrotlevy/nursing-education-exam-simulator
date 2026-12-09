@@ -75,6 +75,7 @@ export function createStatsController({
       {
         mistakes: resetPayload.mistakes,
         mistakeTimestamps: resetPayload.mistakeTimestamps,
+        lastCompletedExam: null,
         userStats: resetPayload.userStats,
       },
       'stats/reset'
@@ -85,6 +86,7 @@ export function createStatsController({
       mistakeTimestamps: resetPayload.mistakeTimestamps,
       savedExams: state.savedExams,
       releasedSavedExams: state.releasedSavedExams || {},
+      lastCompletedExam: null,
       userStats: resetPayload.userStats,
     });
 

@@ -5,7 +5,10 @@
  */
 
 import { SCHEMA_VERSION, STORAGE_KEYS, TABS } from '../config.js';
-import { backfillQuestionAttemptsFromMistakes } from '../domain/sync-merge.js';
+import {
+  backfillQuestionAttemptsFromMistakes,
+  normalizeLastCompletedExam,
+} from '../domain/sync-merge.js';
 import { createInitialState } from './store.js';
 
 if (typeof globalThis !== 'undefined' && globalThis.Proxy) {
@@ -112,6 +115,7 @@ export function createStorageAdapter({
           mistakeTimestamps: {},
           savedExams: [],
           releasedSavedExams: {},
+          lastCompletedExam: null,
           userStats: defaults.userStats,
         };
       }
@@ -126,6 +130,7 @@ export function createStorageAdapter({
         data.releasedSavedExams && typeof data.releasedSavedExams === 'object'
           ? { ...data.releasedSavedExams }
           : {};
+      const lastCompletedExam = normalizeLastCompletedExam(data.lastCompletedExam);
       const rawStats = data.userStats && typeof data.userStats === 'object' ? data.userStats : {};
       const lastResetAt = Number(rawStats.lastResetAt) || 0;
 
@@ -135,6 +140,7 @@ export function createStorageAdapter({
         mistakeTimestamps,
         savedExams,
         releasedSavedExams,
+        lastCompletedExam,
         userStats: {
           totalAnswered: Number(rawStats.totalAnswered) || 0,
           totalCorrect: Number(rawStats.totalCorrect) || 0,
@@ -167,6 +173,7 @@ export function createStorageAdapter({
         mistakeTimestamps: {},
         savedExams: [],
         releasedSavedExams: {},
+        lastCompletedExam: null,
         userStats: defaults.userStats,
       };
     }
@@ -177,6 +184,7 @@ export function createStorageAdapter({
     mistakeTimestamps = {},
     savedExams = [],
     releasedSavedExams = {},
+    lastCompletedExam = null,
     userStats,
   }) {
     const payload = {
@@ -185,6 +193,7 @@ export function createStorageAdapter({
       mistakeTimestamps,
       savedExams,
       releasedSavedExams,
+      lastCompletedExam: normalizeLastCompletedExam(lastCompletedExam),
       userStats,
     };
     try {

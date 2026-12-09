@@ -4,6 +4,7 @@ import {
   recordMistakeAddition,
   recordMistakeRemoval,
   backfillQuestionAttemptsFromMistakes,
+  mergeLastCompletedExam,
   mergeCloudAndLocalProgress,
 } from '../../app/js/domain/sync-merge.js';
 
@@ -340,5 +341,45 @@ describe('app/js/domain/sync-merge.js — Timestamped Mistake Deletion & Reset P
       q_147: 2,
       q_mastered: 2,
     });
+  });
+
+  it('merges lastCompletedExam by latest completedAt and discards pre-reset exams', () => {
+    const olderExam = {
+      completedAt: 1000,
+      scorePct: 70,
+      correctCount: 7,
+      totalCount: 10,
+      questionIds: ['q_001', 'q_002'],
+      userAnswers: { 0: 0 },
+      flagged: [1],
+    };
+    const newerExam = {
+      completedAt: 5000,
+      scorePct: 90,
+      correctCount: 9,
+      totalCount: 10,
+      questionIds: ['q_003', 'q_004'],
+      userAnswers: { 0: 1 },
+      flagged: [0],
+    };
+
+    const picked = mergeLastCompletedExam(olderExam, newerExam, 0);
+    assert.equal(picked?.completedAt, 5000);
+    assert.deepEqual(picked?.questionIds, ['q_003', 'q_004']);
+
+    const afterReset = mergeLastCompletedExam(olderExam, newerExam, 6000);
+    assert.equal(afterReset, null);
+
+    const integratedMerge = mergeCloudAndLocalProgress(
+      {
+        lastCompletedExam: newerExam,
+        userStats: { totalAnswered: 10, totalCorrect: 9, examsCompleted: 1, lastResetAt: 0 },
+      },
+      {
+        lastCompletedExam: olderExam,
+        userStats: { totalAnswered: 10, totalCorrect: 7, examsCompleted: 1, lastResetAt: 0 },
+      }
+    );
+    assert.equal(integratedMerge.lastCompletedExam?.completedAt, 5000);
   });
 });

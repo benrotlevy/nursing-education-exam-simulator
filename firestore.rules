@@ -26,6 +26,19 @@ rules_version = '2';
 //       - lastResetAt: number (optional, >= 0)
 //   - savedExams: list (required, max 3 items) - Reserved exam slots in the Quarantine Zone (SAVED-01..SAVED-05)
 //   - releasedSavedExams: map (optional, max 200 keys) - Cross-device saved exam release tombstones
+//   - lastCompletedExam: null | map (optional) - Most recent completed exam snapshot (including flagged questions) for cross-device sync
+//       - completedAt: number (required, >= 0)
+//       - scorePct: number (required, 0..100)
+//       - correctCount: number (required, 0..200)
+//       - totalCount: number (required, 1..200)
+//       - questionIds: list (required, 1..200 items)
+//       - userAnswers: map (required, max 200 keys)
+//       - flagged: list (required, max 200 items)
+//       - optionOrders: map (optional, max 200 keys)
+//       - isBlueprint: bool (optional)
+//       - isSavedExam: bool (optional)
+//       - savedExamId: null | string (optional, max 128 chars)
+//       - savedExamTitle: null | string (optional, max 250 chars)
 //   - updatedAt: string | int | timestamp (required, if string max 64 chars, if int >= 0) - Last cloud sync timestamp
 //
 // Collection: question_reports
@@ -174,6 +187,74 @@ service cloud.firestore {
         (data.releasedSavedExams is map && data.releasedSavedExams.size() <= 200);
     }
 
+    // Validate the nested lastCompletedExam map structure, allowed keys, types, and size bounds
+    function isValidLastCompletedExamMap(exam) {
+      return exam is map &&
+        exam.keys().hasOnly([
+          'completedAt',
+          'isBlueprint',
+          'isSavedExam',
+          'savedExamId',
+          'savedExamTitle',
+          'scorePct',
+          'correctCount',
+          'totalCount',
+          'questionIds',
+          'userAnswers',
+          'flagged',
+          'optionOrders'
+        ]) &&
+        exam.keys().hasAll([
+          'completedAt',
+          'scorePct',
+          'correctCount',
+          'totalCount',
+          'questionIds',
+          'userAnswers',
+          'flagged'
+        ]) &&
+        (exam.completedAt is int || exam.completedAt is float) &&
+        exam.completedAt >= 0 &&
+        (exam.scorePct is int || exam.scorePct is float) &&
+        exam.scorePct >= 0 &&
+        exam.scorePct <= 100 &&
+        (exam.correctCount is int || exam.correctCount is float) &&
+        exam.correctCount >= 0 &&
+        exam.correctCount <= 200 &&
+        (exam.totalCount is int || exam.totalCount is float) &&
+        exam.totalCount >= 1 &&
+        exam.totalCount <= 200 &&
+        exam.questionIds is list &&
+        exam.questionIds.size() >= 1 &&
+        exam.questionIds.size() <= 200 &&
+        exam.userAnswers is map &&
+        exam.userAnswers.size() <= 200 &&
+        exam.flagged is list &&
+        exam.flagged.size() <= 200 &&
+        (!('optionOrders' in exam) ||
+          (exam.optionOrders is map &&
+           exam.optionOrders.size() <= 200)) &&
+        (!('isBlueprint' in exam) ||
+          exam.isBlueprint is bool) &&
+        (!('isSavedExam' in exam) ||
+          exam.isSavedExam is bool) &&
+        (!('savedExamId' in exam) ||
+          exam.savedExamId == null ||
+          (exam.savedExamId is string &&
+           exam.savedExamId.size() <= 128)) &&
+        (!('savedExamTitle' in exam) ||
+          exam.savedExamTitle == null ||
+          (exam.savedExamTitle is string &&
+           exam.savedExamTitle.size() <= 250));
+    }
+
+    // Validate optional lastCompletedExam field (omitted, null, or valid exam snapshot map)
+    function isValidLastCompletedExam(data) {
+      return !('lastCompletedExam' in data) ||
+        data.lastCompletedExam == null ||
+        isValidLastCompletedExamMap(data.lastCompletedExam);
+    }
+
     // Validate the nested userStats map structure, allowed keys, and non-negative counters
     function isValidUserStats(stats) {
       return stats is map &&
@@ -258,6 +339,7 @@ service cloud.firestore {
           'userStats',
           'savedExams',
           'releasedSavedExams',
+          'lastCompletedExam',
           'updatedAt'
         ]) &&
         hasRequiredFields([
@@ -274,6 +356,7 @@ service cloud.firestore {
         isValidUserStats(data.userStats) &&
         isValidList(data.savedExams, 3) &&
         isValidReleasedSavedExams(data) &&
+        isValidLastCompletedExam(data) &&
         isValidUpdatedAt(data.updatedAt);
     }
 

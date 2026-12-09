@@ -383,6 +383,108 @@
   min-width: 180px;
 }
 
+/* Last Completed Exam Summary Card (Exam Setup) */
+.last-exam-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.last-exam-card[hidden] {
+  display: none;
+}
+
+.last-exam-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.last-exam-card-title {
+  font-weight: 800;
+  font-size: 0.98rem;
+  color: #0f172a;
+}
+
+.last-exam-card-meta {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.last-exam-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.last-exam-rewatch-btn {
+  min-height: 44px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Review Question Filter Bar */
+.review-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.review-filter-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  color: #334155;
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.review-filter-btn:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.review-filter-btn.active {
+  background: var(--primary-light);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.review-filter-empty {
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border-radius: var(--radius-md);
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-align: center;
+}
+
+.review-filter-empty[hidden] {
+  display: none;
+}
+
 /* Review Question Item & Option Row Styling */
 .review-item {
   border: 1px solid var(--border);
@@ -390,6 +492,15 @@
   padding: 20px;
   margin-bottom: 16px;
   background: white;
+}
+
+.review-item[hidden] {
+  display: none;
+}
+
+.review-item.was-flagged {
+  box-shadow: inset 0 0 0 1px #fcd34d;
+  background: #fffdf5;
 }
 
 .review-item.was-correct {
@@ -454,6 +565,13 @@
 }
 
 @media (max-width: 640px) {
+  .last-exam-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .last-exam-rewatch-btn {
+    width: 100%;
+  }
   .q-text {
     font-size: 1.12rem;
     line-height: 1.55;

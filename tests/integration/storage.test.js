@@ -135,8 +135,19 @@ describe('app/js/core/storage.js — Persistence & Corrupt-JSON Resilience (SYNC
       mistakes: new Set(['Q1']),
       savedExams: [{ id: 's1', sourceName: 'Src', questionIds: ['Q1'], savedAt: '2026-11-18' }],
       releasedSavedExams: {},
+      lastCompletedExam: {
+        completedAt: 1733800000000,
+        scorePct: 100,
+        correctCount: 1,
+        totalCount: 1,
+        questionIds: ['Q1'],
+        userAnswers: { 0: 0 },
+        flagged: [0],
+      },
       userStats: { totalAnswered: 5, totalCorrect: 4, examsCompleted: 1, categoryStats: {} },
     });
+    assert.equal(storage.loadProgress().lastCompletedExam?.scorePct, 100);
+    assert.deepStrictEqual(storage.loadProgress().lastCompletedExam?.flagged, [0]);
     localStorage.setItem('nursing_access_approval_v1', JSON.stringify({ approved: true }));
     localStorage.setItem('nursing_signin_notified_v1', JSON.stringify({ 'a@b.com': true }));
     storage.saveExamSession('ACTIVE', {
@@ -169,6 +180,7 @@ describe('app/js/core/storage.js — Persistence & Corrupt-JSON Resilience (SYNC
     assert.equal(storage.loadExamSession(sampleQuestions), null);
     assert.equal(storage.loadStudySession(sampleQuestions), null);
     assert.equal(storage.loadProgress().userStats.totalAnswered, 0);
+    assert.equal(storage.loadProgress().lastCompletedExam, null);
   });
 
   it('preserves pre-v2.8.0 v2 progress payloads without data loss and backfills questionAttempts from mistake history', () => {

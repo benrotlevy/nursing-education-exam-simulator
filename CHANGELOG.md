@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.12.0] - 2026-12-10
+
+### Added
+
+- **Save Last Completed Exam & Rewatch Anytime with Flagged Review Filters**:
+  - **Cross-Device Snapshot Persistence ([`exam-session.js`](app/js/domain/exam-session.js), [`shuffle.js`](app/js/domain/shuffle.js), [`sync-merge.js`](app/js/domain/sync-merge.js), [`storage.js`](app/js/core/storage.js), [`cloud-sync.js`](app/js/services/cloud-sync.js), [`firestore.rules`](firestore.rules))**: Compactly persists each user's most recent completed exam (`lastCompletedExam`, schemaVersion 2 compatible) including `completedAt`, exam type (`isBlueprint`, `isSavedExam`, `savedExamId`, `savedExamTitle`), `scorePct`, `correctCount`, `totalCount`, `questionIds`, `userAnswers`, flagged indices (`flagged`), and shuffled option permutations (`optionOrders`) across both `localStorage` and Cloud Firestore with `lastResetAt`-aware latest-wins merge and zero breaking changes to existing stats/mistakes/saved-exam records.
+  - **Exam Setup Rewatch Card & Results Review Filters ([`app/index.html`](app/index.html), [`exam-view.js`](app/js/features/exam/exam-view.js), [`exam-controller.js`](app/js/features/exam/exam-controller.js), [`exam.css`](app/styles/features/exam.css), [`badges.css`](app/styles/components/badges.css), [`main.js`](app/js/main.js))**: Added `#lastExamSummaryCard` on Exam Setup showing exam date, score, and flagged count with one-tap `#btnRewatchLastExam` ("צפה בתוצאות"), plus `#examReviewFilters` (`הכל` / `✖ שגיאות` / `★ מסומנות`) and `.badge-flagged` ("★ סומן לעיון") indicators in Exam Results Review.
+- **Unseen Questions Transparency & Optional Unseen-Only Exam Mode**:
+  - **Unseen-First / Unseen-Only Exam Selection ([`question-pool.js`](app/js/domain/question-pool.js), [`exam-session.js`](app/js/domain/exam-session.js), [`exam-controller.js`](app/js/features/exam/exam-controller.js), [`app/index.html`](app/index.html), [`main.js`](app/js/main.js))**: Displays live active non-quarantined unseen question counts in `#examUnseenCount` and `#examBlueprintNotice`, lets approved users filter strictly to `UNSEEN_ONLY` (`🆕 חדשות בלבד`) alongside default `PREFER_UNSEEN` (`עדיפות לחדשות`), and shows clear summary toasts whenever a Blueprint or Unseen-Only run mixes repeat items or adapts to available pool size.
+  - Bumped [`app/sw.js`](app/sw.js) cache to `nursing-exam-sim-v2.12.0` and added Firestore rules, unit, integration, DOM, and E2E test coverage.
+
+---
+
 ## [2.11.1] - 2026-12-08
 
 ### Fixed & Improved

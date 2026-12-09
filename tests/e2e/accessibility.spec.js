@@ -59,11 +59,13 @@ test.describe('A11Y-02: Full Keyboard-Only Navigation Workflow (E2E)', () => {
     await page.keyboard.press('Space');
     await expect(count10Radio).toBeChecked();
 
-    // Tab through timer and difficulty radio groups to Start Exam button
+    // Tab through timer, difficulty, and unseen mode radio groups to Start Exam button
     await page.keyboard.press('Tab');
     await expect(page.locator('input[name="examTimerMode"][value="NONE"]')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.locator('input[name="examDifficulty"][value="ALL"]')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('input[name="examUnseenMode"][value="PREFER_UNSEEN"]')).toBeFocused();
     await page.keyboard.press('Tab');
     const startBtn = page.locator('#screenExamSetup button[data-action="start-exam"]');
     await expect(startBtn).toBeFocused();

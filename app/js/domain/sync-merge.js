@@ -7,6 +7,117 @@ import { normalizeQuestionAttempts } from './shuffle.js';
  */
 
 /**
+ * Normalizes and validates a compact `lastCompletedExam` snapshot so both
+ * `localStorage` and Cloud Firestore adhere strictly to schema bounds (`firestore.rules`).
+ * @param {any} raw
+ * @returns {Object|null}
+ */
+export function normalizeLastCompletedExam(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (!Array.isArray(raw.questionIds) || raw.questionIds.length === 0) return null;
+
+  const questionIds = raw.questionIds
+    .slice(0, 200)
+    .map((id) => (typeof id === 'string' ? id : String(id || '').trim()))
+    .filter(Boolean);
+  if (questionIds.length === 0) return null;
+
+  const totalCount = questionIds.length;
+  const completedAt = Math.max(0, Math.floor(Number(raw.completedAt) || 0));
+  const scorePct = Math.min(100, Math.max(0, Math.round(Number(raw.scorePct) || 0)));
+  const correctCount = Math.min(totalCount, Math.max(0, Math.floor(Number(raw.correctCount) || 0)));
+
+  const userAnswers = {};
+  if (raw.userAnswers && typeof raw.userAnswers === 'object' && !Array.isArray(raw.userAnswers)) {
+    for (const [k, v] of Object.entries(raw.userAnswers)) {
+      const qIdx = Math.floor(Number(k));
+      const ans = Math.floor(Number(v));
+      if (
+        Number.isInteger(qIdx) &&
+        qIdx >= 0 &&
+        qIdx < totalCount &&
+        Number.isInteger(ans) &&
+        ans >= 0
+      ) {
+        userAnswers[String(qIdx)] = ans;
+      }
+    }
+  }
+
+  const flaggedSet = new Set();
+  if (Array.isArray(raw.flagged) || raw.flagged instanceof Set) {
+    for (const rawIdx of raw.flagged) {
+      const idx = Math.floor(Number(rawIdx));
+      if (Number.isInteger(idx) && idx >= 0 && idx < totalCount) {
+        flaggedSet.add(idx);
+      }
+    }
+  }
+  const flagged = Array.from(flaggedSet).sort((a, b) => a - b);
+
+  const optionOrders = {};
+  if (
+    raw.optionOrders &&
+    typeof raw.optionOrders === 'object' &&
+    !Array.isArray(raw.optionOrders)
+  ) {
+    for (const [k, arr] of Object.entries(raw.optionOrders)) {
+      const qIdx = Math.floor(Number(k));
+      if (Number.isInteger(qIdx) && qIdx >= 0 && qIdx < totalCount && Array.isArray(arr)) {
+        optionOrders[String(qIdx)] = arr.map((n) => Math.floor(Number(n) || 0));
+      }
+    }
+  }
+
+  return {
+    completedAt,
+    isBlueprint: Boolean(raw.isBlueprint),
+    isSavedExam: Boolean(raw.isSavedExam),
+    savedExamId:
+      typeof raw.savedExamId === 'string' && raw.savedExamId ? raw.savedExamId.slice(0, 128) : null,
+    savedExamTitle:
+      typeof raw.savedExamTitle === 'string' && raw.savedExamTitle
+        ? raw.savedExamTitle.slice(0, 250)
+        : null,
+    scorePct,
+    correctCount,
+    totalCount,
+    questionIds,
+    userAnswers,
+    flagged,
+    optionOrders,
+  };
+}
+
+/**
+ * Merges local and remote `lastCompletedExam` snapshots by latest `completedAt`,
+ * discarding any exam completed on or before `effectiveResetAt`.
+ * @param {Object|null} localExam
+ * @param {Object|null} remoteExam
+ * @param {number} [effectiveResetAt=0]
+ * @returns {Object|null}
+ */
+export function mergeLastCompletedExam(localExam, remoteExam, effectiveResetAt = 0) {
+  const cutoff = Number(effectiveResetAt) || 0;
+  const localNorm = normalizeLastCompletedExam(localExam);
+  const remoteNorm = normalizeLastCompletedExam(remoteExam);
+
+  const validLocal =
+    localNorm && !(cutoff > 0 && localNorm.completedAt > 0 && localNorm.completedAt <= cutoff)
+      ? localNorm
+      : null;
+  const validRemote =
+    remoteNorm && !(cutoff > 0 && remoteNorm.completedAt > 0 && remoteNorm.completedAt <= cutoff)
+      ? remoteNorm
+      : null;
+
+  if (validLocal && validRemote) {
+    return validRemote.completedAt >= validLocal.completedAt ? validRemote : validLocal;
+  }
+  return validRemote || validLocal || null;
+}
+
+/**
  * Records a mistake addition with a monotonic timestamp so cloud sync can resolve additions vs removals.
  * @param {Set<string>} mistakes
  * @param {Record<string, { updatedAt: number, removed?: boolean }>} mistakeTimestamps
@@ -353,6 +464,11 @@ export function mergeCloudAndLocalProgress(local = {}, remote = {}) {
   }
 
   const savedExams = combinedSaved.slice(0, 3);
+  const lastCompletedExam = mergeLastCompletedExam(
+    local.lastCompletedExam,
+    remote.lastCompletedExam,
+    effectiveResetAt
+  );
 
   return {
     mistakes: mergedMistakes,
@@ -360,5 +476,6 @@ export function mergeCloudAndLocalProgress(local = {}, remote = {}) {
     userStats: mergedStats,
     savedExams,
     releasedSavedExams: releasedMap,
+    lastCompletedExam,
   };
 }

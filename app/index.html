@@ -130,6 +130,25 @@
         <h2 class="card-title">הגדרת מבחן תרגול</h2>
         <p class="card-subtitle">בחר את תנאי המבחן. השאלות והמסיחים יתערבבו באופן רנדומלי לחלוטין בכל פעם.</p>
 
+        <div id="lastExamSummaryCard" class="last-exam-card" hidden>
+          <div class="last-exam-card-info">
+            <div class="last-exam-card-title">📋 המבחן האחרון שלך</div>
+            <div class="last-exam-card-meta" id="lastExamMetaText"></div>
+            <div class="last-exam-card-badges">
+              <span class="badge badge-primary" id="lastExamScoreBadge"></span>
+              <span class="badge badge-flagged" id="lastExamFlaggedBadge" hidden></span>
+            </div>
+          </div>
+          <button
+            type="button"
+            id="btnRewatchLastExam"
+            class="btn btn-secondary last-exam-rewatch-btn"
+            data-action="rewatch-last-exam"
+          >
+            צפה בתוצאות
+          </button>
+        </div>
+
         <div class="form-group">
           <label class="form-label" for="examSourceSelect">מקור השאלות:</label>
           <select id="examSourceSelect" class="form-select">
@@ -203,6 +222,20 @@
             <label class="pill-option">
               <input type="radio" name="examDifficulty" value="HARD" id="examDifficultyHardOption">
               <span class="pill-badge" id="examDifficultyHardLabel">🔥 שאלות אתגר (<span id="examHardCount">0</span>)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">שאלות חדשות (שטרם נענו):</label>
+          <div class="pill-group">
+            <label class="pill-option">
+              <input type="radio" name="examUnseenMode" value="PREFER_UNSEEN" checked>
+              <span class="pill-badge">עדיפות לחדשות (מומלץ)</span>
+            </label>
+            <label class="pill-option">
+              <input type="radio" name="examUnseenMode" value="UNSEEN_ONLY" id="examUnseenOnlyOption">
+              <span class="pill-badge" id="examUnseenOnlyLabel">🆕 חדשות בלבד (<span id="examUnseenCount">0</span>)</span>
             </label>
           </div>
         </div>
@@ -349,6 +382,41 @@
         </div>
 
         <h3 class="section-subhead">פירוט והסברים לשאלות המבחן:</h3>
+        <div id="examReviewFilters" class="review-filter-bar" role="group" aria-label="סינון שאלות בסקירת המבחן">
+          <button
+            type="button"
+            id="btnReviewFilterAll"
+            class="review-filter-btn active"
+            data-action="filter-exam-review"
+            data-filter="ALL"
+            aria-pressed="true"
+          >
+            הכל (<span id="reviewFilterAllCount">0</span>)
+          </button>
+          <button
+            type="button"
+            id="btnReviewFilterWrong"
+            class="review-filter-btn"
+            data-action="filter-exam-review"
+            data-filter="WRONG"
+            aria-pressed="false"
+          >
+            ✖ שגיאות (<span id="reviewFilterWrongCount">0</span>)
+          </button>
+          <button
+            type="button"
+            id="btnReviewFilterFlagged"
+            class="review-filter-btn"
+            data-action="filter-exam-review"
+            data-filter="FLAGGED"
+            aria-pressed="false"
+          >
+            ★ מסומנות (<span id="reviewFilterFlaggedCount">0</span>)
+          </button>
+        </div>
+        <p id="examReviewEmptyFilterNote" class="review-filter-empty" hidden>
+          אין שאלות התואמות לסינון שנבחר.
+        </p>
         <div id="examReviewList">
           <!-- Dynamically populated review questions -->
         </div>

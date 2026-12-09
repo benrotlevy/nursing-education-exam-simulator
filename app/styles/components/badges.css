@@ -137,6 +137,18 @@
   border: 1px solid #fde68a;
 }
 
+.badge-primary {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.badge-flagged {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+
 .badge-difficulty-hard {
   background: #fff7ed;
   color: #9a3412;

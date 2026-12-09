@@ -21,7 +21,10 @@ import {
   extractUniqueSources,
   reconcileUserProgressWithCatalog,
 } from './domain/question-pool.js';
-import { populateExamSetupSelectors } from './features/exam/exam-view.js';
+import {
+  populateExamSetupSelectors,
+  renderLastCompletedExamCard,
+} from './features/exam/exam-view.js';
 import { createExamController } from './features/exam/exam-controller.js';
 import { populateStudyCategorySelector } from './features/study/study-view.js';
 import { createStudyController } from './features/study/study-controller.js';
@@ -148,6 +151,9 @@ export function mountApplication({
       bNavSavedBadge.style.display = savedCount > 0 ? 'inline-block' : 'none';
     }
 
+    renderLastCompletedExamCard({ document, lastCompletedExam: state.lastCompletedExam });
+    controllers.exam?.syncBlueprintNoticeUI();
+
     router.updateMobileSectionIndicator();
   }
 
@@ -224,6 +230,7 @@ export function mountApplication({
     router,
     toast,
     confirmAction,
+    getIsDemoMode: () => !hasFullCatalog && !preloadedQuestions,
     onProgressChanged: () => {
       updateMistakesUI();
       updateHeaderCounter();
@@ -545,6 +552,7 @@ export function mountApplication({
             mistakeTimestamps: reconciled.mistakeTimestamps,
             savedExams: reconciled.savedExams,
             releasedSavedExams: cur.releasedSavedExams || {},
+            lastCompletedExam: cur.lastCompletedExam || null,
             userStats: cur.userStats,
           });
         }
@@ -608,6 +616,7 @@ export function mountApplication({
               mistakeTimestamps: fresh.mistakeTimestamps,
               savedExams: fresh.savedExams,
               releasedSavedExams: fresh.releasedSavedExams,
+              lastCompletedExam: fresh.lastCompletedExam,
               userStats: fresh.userStats,
               activeExamScreen: fresh.activeExamScreen,
               currentExam: fresh.currentExam,
@@ -823,6 +832,24 @@ export function mountApplication({
       studyHardBtn.title = isDemoMode ? hardLockTitle : '';
     }
 
+    const unseenLockTitle = 'מצב שאלות חדשות בלבד זמין למשתמשים מורשים במאגר המלא בלבד';
+    const unseenOnlyRadio = document.getElementById('examUnseenOnlyOption');
+    if (unseenOnlyRadio) {
+      unseenOnlyRadio.disabled = isDemoMode;
+      const unseenLabel = unseenOnlyRadio.closest?.('.pill-option');
+      if (unseenLabel) {
+        unseenLabel.classList.toggle('is-demo-locked', isDemoMode);
+        unseenLabel.title = isDemoMode ? unseenLockTitle : '';
+      }
+      if (isDemoMode) {
+        unseenOnlyRadio.checked = false;
+        const preferRadio = document.querySelector?.(
+          'input[name="examUnseenMode"][value="PREFER_UNSEEN"]'
+        );
+        if (preferRadio) preferRadio.checked = true;
+      }
+    }
+
     document.querySelectorAll?.('#domainStatsBars .btn-practice-domain')?.forEach((btn) => {
       btn.disabled = isDemoMode;
       btn.title = isDemoMode ? selectorLockTitle : '';
@@ -879,6 +906,7 @@ export function mountApplication({
           mistakeTimestamps: initialTimestamps,
           savedExams: initialSavedExams,
           releasedSavedExams: progress.releasedSavedExams || {},
+          lastCompletedExam: progress.lastCompletedExam || null,
           userStats: progress.userStats,
         });
       }
@@ -893,6 +921,7 @@ export function mountApplication({
         mistakeTimestamps: initialTimestamps,
         savedExams: initialSavedExams,
         releasedSavedExams: progress.releasedSavedExams || {},
+        lastCompletedExam: progress.lastCompletedExam || null,
         userStats: progress.userStats,
       },
       'app/bootstrap-progress'
@@ -1015,6 +1044,10 @@ export function mountApplication({
     'confirm-abandon-exam': () => examController.confirmAbandonExam(),
     'reset-exam-to-setup': () => examController.resetExamToSetup(),
     'retry-wrong-questions': () => examController.retryWrongExamQuestions(),
+    'rewatch-last-exam': () => examController.rewatchLastCompletedExam(),
+    'filter-exam-review': (_event, el) => {
+      examController.setExamReviewFilter(el.getAttribute('data-filter') || 'ALL');
+    },
     'release-saved-from-results': () => savedExamsController.releaseSavedExamFromResults(),
     'add-saved-exam': () => savedExamsController.addSelectedExamToSavedZone(),
     'start-saved-exam': (_event, el) => {
@@ -1129,6 +1162,8 @@ export function mountApplication({
     window.confirmAbandonExam = () => examController.confirmAbandonExam();
     window.resetExamToSetup = () => examController.resetExamToSetup();
     window.retryWrongExamQuestions = () => examController.retryWrongExamQuestions();
+    window.rewatchLastCompletedExam = () => examController.rewatchLastCompletedExam();
+    window.setExamReviewFilter = (filter) => examController.setExamReviewFilter(filter);
     window.addSelectedExamToSavedZone = () => savedExamsController.addSelectedExamToSavedZone();
     window.releaseSavedExam = (id) => savedExamsController.releaseSavedExam(id);
     window.startSavedExam = (id) => savedExamsController.startSavedExam(id);

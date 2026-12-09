@@ -81,6 +81,7 @@ export function createSavedExamsController({
       mistakeTimestamps: state.mistakeTimestamps,
       savedExams: result.savedExams,
       releasedSavedExams: existingReleased,
+      lastCompletedExam: state.lastCompletedExam || null,
       userStats: state.userStats,
     });
 
@@ -113,6 +114,7 @@ export function createSavedExamsController({
       mistakeTimestamps: state.mistakeTimestamps,
       savedExams: rel.savedExams,
       releasedSavedExams: nextReleased,
+      lastCompletedExam: state.lastCompletedExam || null,
       userStats: state.userStats,
     });
 
@@ -202,6 +204,7 @@ export function createSavedExamsController({
       mistakeTimestamps: state.mistakeTimestamps,
       savedExams: rel.savedExams,
       releasedSavedExams: nextReleased,
+      lastCompletedExam: state.lastCompletedExam || null,
       userStats: state.userStats,
     });
 

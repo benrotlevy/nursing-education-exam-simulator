@@ -21,13 +21,14 @@ export function shuffleArray(arr, rng = Math.random) {
 }
 
 /**
- * Shuffles a question's options while tracking the new `correctIndex`.
+ * Shuffles a question's options while tracking the new `correctIndex` and original index order.
  * @param {{ options: string[], correctIndex: number }} question
  * @param {() => number} [rng=Math.random]
- * @returns {{ options: string[], correctIndex: number }}
+ * @returns {{ options: string[], correctIndex: number, order: number[] }}
  */
 export function getShuffledQuestionOptions(question, rng = Math.random) {
   const indexedOptions = question.options.map((optText, origIndex) => ({
+    origIndex,
     text: optText,
     isCorrect: origIndex === question.correctIndex,
   }));
@@ -38,6 +39,49 @@ export function getShuffledQuestionOptions(question, rng = Math.random) {
   return {
     options: shuffled.map((item) => item.text),
     correctIndex: newCorrectIndex,
+    order: shuffled.map((item) => item.origIndex),
+  };
+}
+
+/**
+ * Restores a shuffled option arrangement from a saved `optionOrder` permutation.
+ * Falls back cleanly to identity order if `optionOrder` is missing or malformed.
+ * @param {{ options: string[], correctIndex: number }} question
+ * @param {number[]} [optionOrder]
+ * @returns {{ options: string[], correctIndex: number, order: number[] }}
+ */
+export function restoreShuffledQuestionOptions(question, optionOrder) {
+  const rawOptions = Array.isArray(question?.options) ? question.options : [];
+  const len = rawOptions.length;
+  const fallbackOrder = rawOptions.map((_opt, i) => i);
+
+  if (!Array.isArray(optionOrder) || optionOrder.length !== len) {
+    return {
+      options: [...rawOptions],
+      correctIndex: question?.correctIndex ?? 0,
+      order: fallbackOrder,
+    };
+  }
+
+  const seen = new Set();
+  const normalizedOrder = [];
+  for (const rawIdx of optionOrder) {
+    const idx = Math.floor(Number(rawIdx));
+    if (!Number.isInteger(idx) || idx < 0 || idx >= len || seen.has(idx)) {
+      return {
+        options: [...rawOptions],
+        correctIndex: question?.correctIndex ?? 0,
+        order: fallbackOrder,
+      };
+    }
+    seen.add(idx);
+    normalizedOrder.push(idx);
+  }
+
+  return {
+    options: normalizedOrder.map((origIdx) => rawOptions[origIdx]),
+    correctIndex: normalizedOrder.indexOf(question?.correctIndex ?? 0),
+    order: normalizedOrder,
   };
 }
 

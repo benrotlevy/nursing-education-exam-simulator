@@ -205,6 +205,7 @@ export function createStudyController({
       mistakeTimestamps: result.mistakeTimestamps,
       savedExams: state.savedExams,
       releasedSavedExams: state.releasedSavedExams || {},
+      lastCompletedExam: state.lastCompletedExam || null,
       userStats: result.userStats,
     });
     storage.saveStudySession(result.study);

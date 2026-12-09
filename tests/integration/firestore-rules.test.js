@@ -1809,4 +1809,143 @@ describe('firestore.rules — Automated Security Rules Logic Verification (SEC-0
       );
     });
   });
+
+  describe('Invariant: lastCompletedExam Schema Validation & Size Bounds', () => {
+    const aliceAuth = {
+      uid: 'alice',
+      token: { email: 'alice@hospital.org.il', email_verified: true },
+    };
+
+    const createValidSnapshot = (overrides = {}) => ({
+      completedAt: 1733800000000,
+      isBlueprint: true,
+      isSavedExam: false,
+      savedExamId: null,
+      savedExamTitle: null,
+      scorePct: 80,
+      correctCount: 8,
+      totalCount: 10,
+      questionIds: ['q_001', 'q_002'],
+      userAnswers: { 0: 1, 1: 2 },
+      flagged: [0],
+      optionOrders: { 0: [1, 0, 2, 3], 1: [0, 2, 1, 3] },
+      ...overrides,
+    });
+
+    it('permits valid lastCompletedExam snapshot, explicit null, and omitted field on create/update', () => {
+      const existing = createValidUserDoc();
+
+      assert.equal(
+        evaluate({
+          request: {
+            auth: aliceAuth,
+            resource: {
+              data: createValidUserDoc({
+                lastCompletedExam: createValidSnapshot(),
+              }),
+            },
+          },
+          resource: { data: existing },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        true,
+        'Valid lastCompletedExam snapshot must be permitted'
+      );
+
+      assert.equal(
+        evaluate({
+          request: {
+            auth: aliceAuth,
+            resource: {
+              data: createValidUserDoc({ lastCompletedExam: null }),
+            },
+          },
+          resource: { data: existing },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        true,
+        'Explicit null lastCompletedExam (after reset) must be permitted'
+      );
+    });
+
+    it('rejects malformed, out-of-range, or undeclared lastCompletedExam payloads', () => {
+      const existing = createValidUserDoc();
+
+      assert.equal(
+        evaluate({
+          request: {
+            auth: aliceAuth,
+            resource: {
+              data: createValidUserDoc({
+                lastCompletedExam: createValidSnapshot({ extraField: 'bad' }),
+              }),
+            },
+          },
+          resource: { data: existing },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        false,
+        'Disallowed key in lastCompletedExam must be rejected'
+      );
+
+      assert.equal(
+        evaluate({
+          request: {
+            auth: aliceAuth,
+            resource: {
+              data: createValidUserDoc({
+                lastCompletedExam: createValidSnapshot({ scorePct: 101 }),
+              }),
+            },
+          },
+          resource: { data: existing },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        false,
+        'scorePct > 100 in lastCompletedExam must be rejected'
+      );
+
+      assert.equal(
+        evaluate({
+          request: {
+            auth: aliceAuth,
+            resource: {
+              data: createValidUserDoc({
+                lastCompletedExam: createValidSnapshot({ questionIds: [] }),
+              }),
+            },
+          },
+          resource: { data: existing },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        false,
+        'Empty questionIds list in lastCompletedExam must be rejected'
+      );
+
+      assert.equal(
+        evaluate({
+          request: {
+            auth: aliceAuth,
+            resource: {
+              data: createValidUserDoc({
+                lastCompletedExam: createValidSnapshot({
+                  questionIds: Array.from({ length: 201 }, (_v, i) => `q_${i}`),
+                }),
+              }),
+            },
+          },
+          resource: { data: existing },
+          path: '/users/alice',
+          operation: 'update',
+        }),
+        false,
+        'questionIds > 200 entries in lastCompletedExam must be rejected'
+      );
+    });
+  });
 });

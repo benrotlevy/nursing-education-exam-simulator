@@ -4,10 +4,12 @@
  */
 
 import { CLUSTER_FILTER_PREFIX } from '../../config.js';
-import { parseTopicFilterValue } from '../../domain/question-pool.js';
+import { getActiveQuestionPool, parseTopicFilterValue } from '../../domain/question-pool.js';
 import {
+  buildCompletedExamSnapshot,
   createExamSession,
   ensureExamQuestionShuffle,
+  hydrateCompletedExamSnapshot,
   selectExamAnswer,
   toggleEliminateOption,
   toggleFlagQuestion,
@@ -17,10 +19,12 @@ import {
   createRetryWrongExamSession,
 } from '../../domain/exam-session.js';
 import {
+  applyExamReviewFilter,
   renderActiveExamQuestion,
   renderExamQuickGrid,
   renderExamResultsView,
   renderExamTimerBadge,
+  renderLastCompletedExamCard,
 } from './exam-view.js';
 
 export function createExamController({
@@ -30,6 +34,7 @@ export function createExamController({
   router,
   toast,
   confirmAction,
+  getIsDemoMode = () => false,
   onProgressChanged,
   setIntervalFn = globalThis.setInterval,
   clearIntervalFn = globalThis.clearInterval,
@@ -79,10 +84,21 @@ export function createExamController({
   }
 
   function syncBlueprintNoticeUI() {
+    const state = store.getState();
+    const activePool = getActiveQuestionPool(state.allQuestions, state.savedExams);
+    const attempts = state.userStats?.questionAttempts || {};
+    const unseenCount = activePool.filter((q) => (Number(attempts[q.id]) || 0) === 0).length;
+
+    const unseenCountEl = document?.getElementById('examUnseenCount');
+    if (unseenCountEl) {
+      unseenCountEl.textContent = String(unseenCount);
+    }
+
     const notice = document?.getElementById('examBlueprintNotice');
     const checkedRadio = document?.querySelector('input[name="examCount"]:checked');
     const val = checkedRadio?.value || '10';
     if (notice) {
+      notice.innerHTML = `🎯 <strong>סימולציה נאמנה למפת הבחינה של מנהל הסיעוד:</strong> 40 שאלות בהוראה ושיטות הדרכה, 22 במנהיגות חינוכית, 20 בערכים/אתיקה/חוקים, 9 בניהול ההתנסות הקלינית, ו-9 במשוב והערכה.<br>זמינות כרגע <strong>${unseenCount}</strong> שאלות חדשות שטרם נענו (ללא מבחנים שמורים) — המערכת משבצת אותן ראשונות בכל תחום.`;
       notice.style.display = val === 'BLUEPRINT_100' ? 'block' : 'none';
     }
     const paceLabel = document?.getElementById('examTimerPaceLabel');
@@ -131,6 +147,9 @@ export function createExamController({
       document?.querySelector('input[name="examDifficulty"]:checked')?.value === 'HARD'
         ? 'HARD'
         : 'ALL';
+    const unseenOnly =
+      !getIsDemoMode() &&
+      document?.querySelector('input[name="examUnseenMode"]:checked')?.value === 'UNSEEN_ONLY';
     const timerMode =
       document?.querySelector('input[name="examTimerMode"]:checked')?.value || 'NONE';
     const isBlueprint = countVal === 'BLUEPRINT_100';
@@ -149,6 +168,7 @@ export function createExamController({
       countChoice: countVal,
       blueprintMode: isBlueprint,
       difficulty,
+      unseenOnly,
       timerMode,
       now: nowFn(),
       questionAttempts: state.userStats?.questionAttempts,
@@ -161,7 +181,23 @@ export function createExamController({
 
     if (isBlueprint && result.exam?.blueprintMeta?.hasShortfall) {
       toast.showToast(
-        `סימולציית המבחן הממשלתי נבנתה עם ${result.exam.questions.length} שאלות (מותאם למאגר הפנוי).`
+        `סימולציית המבחן הממשלתי נבנתה עם ${result.exam.questions.length} שאלות (${result.unseenSelectedCount} חדשות). שים לב: חלק מהתחומים במאגר הפעיל היו קטנים מהתקן.`
+      );
+    } else if (
+      isBlueprint &&
+      !unseenOnly &&
+      result.unseenSelectedCount < result.exam.questions.length
+    ) {
+      toast.showToast(
+        `סימולציה מוכנה: ${result.unseenSelectedCount} שאלות חדשות + ${result.exam.questions.length - result.unseenSelectedCount} לחזרה (כל החדשות הזמינות שולבו תחילה).`
+      );
+    } else if (
+      unseenOnly &&
+      countVal !== 'MISTAKES_ONLY' &&
+      result.exam.questions.length < result.requestedCount
+    ) {
+      toast.showToast(
+        `נמצאו ${result.exam.questions.length} שאלות חדשות שטרם נענו — המבחן הותאם לכמות הזמינה.`
       );
     }
 
@@ -271,13 +307,16 @@ export function createExamController({
     stopExamTimer();
     renderExamTimerBadge({ document, exam: null, now: nowFn() });
     const state = store.getState();
+    const completedAt = nowFn();
     const graded = gradeExamSession({
       exam: state.currentExam,
       userStats: state.userStats,
       mistakes: state.mistakes,
       mistakeTimestamps: state.mistakeTimestamps,
       savedExams: state.savedExams,
+      now: completedAt,
     });
+    const lastCompletedExam = buildCompletedExamSnapshot(graded.exam, graded, completedAt);
 
     store.setState(
       {
@@ -287,6 +326,7 @@ export function createExamController({
         mistakes: graded.mistakes,
         mistakeTimestamps: graded.mistakeTimestamps,
         savedExams: graded.savedExams,
+        lastCompletedExam,
       },
       'exam/submit'
     );
@@ -296,9 +336,11 @@ export function createExamController({
       mistakeTimestamps: graded.mistakeTimestamps,
       savedExams: graded.savedExams,
       releasedSavedExams: state.releasedSavedExams || {},
+      lastCompletedExam,
       userStats: graded.userStats,
     });
     storage.saveExamSession('RESULTS', graded.exam);
+    renderLastCompletedExamCard({ document, lastCompletedExam });
 
     renderExamResultsView({
       document,
@@ -307,6 +349,7 @@ export function createExamController({
       correctCount: graded.correctCount,
       total: graded.totalCount,
       questionAttempts: graded.userStats?.questionAttempts,
+      activeSavedExams: graded.savedExams,
     });
 
     router.switchTab('exam');
@@ -406,8 +449,53 @@ export function createExamController({
         correctCount,
         total,
         questionAttempts: state.userStats?.questionAttempts,
+        activeSavedExams: state.savedExams,
       });
     }
+  }
+
+  function rewatchLastCompletedExam() {
+    const state = store.getState();
+    const hydrated = hydrateCompletedExamSnapshot(state.lastCompletedExam, state.allQuestions);
+    if (!hydrated.ok) {
+      toast?.showToast(hydrated.message);
+      return false;
+    }
+
+    stopExamTimer();
+    renderExamTimerBadge({ document, exam: null, now: nowFn() });
+
+    store.setState(
+      {
+        activeExamScreen: 'RESULTS',
+        currentExam: hydrated.exam,
+      },
+      'exam/rewatch-last'
+    );
+    storage.saveExamSession('RESULTS', hydrated.exam);
+
+    renderExamResultsView({
+      document,
+      exam: hydrated.exam,
+      scorePct: hydrated.scorePct,
+      correctCount: hydrated.correctCount,
+      total: hydrated.total,
+      questionAttempts: state.userStats?.questionAttempts,
+      activeSavedExams: state.savedExams,
+    });
+    router.switchTab('exam');
+    document?.defaultView?.scrollTo?.(0, 0);
+
+    if (hydrated.missingCount > 0) {
+      toast?.showToast(
+        `שימו לב: ${hydrated.missingCount} שאלות ישנות מהמבחן הוסרו מהמאגר ולא הוצגו.`
+      );
+    }
+    return true;
+  }
+
+  function setExamReviewFilter(filter = 'ALL') {
+    return applyExamReviewFilter({ document, filter });
   }
 
   function prepareClusterExam(clusterId) {
@@ -441,6 +529,8 @@ export function createExamController({
     confirmAbandonExam,
     resetExamToSetup,
     retryWrongExamQuestions,
+    rewatchLastCompletedExam,
+    setExamReviewFilter,
     syncActiveExamDOM,
     renderRestoredResultsIfAny,
   };

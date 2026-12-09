@@ -9,10 +9,15 @@ import {
   getShuffledQuestionOptions,
   normalizeQuestionAttempts,
   orderQuestionsByAttempts,
+  restoreShuffledQuestionOptions,
   shuffleArray,
 } from './shuffle.js';
 import { filterQuestionsPool, getClusterMeta, parseTopicFilterValue } from './question-pool.js';
-import { recordMistakeAddition, recordMistakeRemoval } from './sync-merge.js';
+import {
+  normalizeLastCompletedExam,
+  recordMistakeAddition,
+  recordMistakeRemoval,
+} from './sync-merge.js';
 
 export const EXAM_SECONDS_PER_QUESTION = 90;
 
@@ -238,6 +243,7 @@ export function createExamSession({
   countChoice = '10',
   blueprintMode = false,
   difficulty = 'ALL',
+  unseenOnly = false,
   timerMode = 'NONE',
   now = Date.now(),
   questionAttempts = {},
@@ -247,6 +253,7 @@ export function createExamSession({
   const isBlueprint =
     !isMistakesOnly && (Boolean(blueprintMode) || countChoice === 'BLUEPRINT_100');
   const normalizedDifficulty = difficulty === 'HARD' ? 'HARD' : 'ALL';
+  const effectiveUnseenOnly = Boolean(unseenOnly) && !isMistakesOnly;
 
   const parsedTopic = parseTopicFilterValue(category);
   const effectiveDomain =
@@ -272,6 +279,8 @@ export function createExamSession({
     mistakesOnly: isMistakesOnly,
     mistakes,
     difficulty: normalizedDifficulty,
+    unseenOnly: effectiveUnseenOnly,
+    questionAttempts,
   });
 
   if (isMistakesOnly && pool.length === 0) {
@@ -283,6 +292,14 @@ export function createExamSession({
   }
 
   if (pool.length === 0) {
+    if (effectiveUnseenOnly) {
+      return {
+        ok: false,
+        reason: 'EMPTY_POOL',
+        message:
+          'אין שאלות חדשות שטרם נענו בסינון הנוכחי! נסה לשנות סינון או לבחור "עדיפות לחדשות".',
+      };
+    }
     if (normalizedDifficulty === 'HARD') {
       return {
         ok: false,
@@ -300,10 +317,12 @@ export function createExamSession({
 
   let selectedQuestions;
   let blueprintMeta = null;
+  let requestedCount;
 
   if (isBlueprint) {
     const targetTotal =
       countChoice === 'BLUEPRINT_100' ? 100 : Number.parseInt(String(countChoice), 10) || 100;
+    requestedCount = targetTotal;
     const sampled = sampleBlueprintQuestions(
       pool,
       targetTotal,
@@ -315,7 +334,7 @@ export function createExamSession({
     blueprintMeta = sampled.blueprintMeta;
   } else {
     const prioritized = orderQuestionsByAttempts(pool, questionAttempts, rng);
-    const requestedCount = isMistakesOnly
+    requestedCount = isMistakesOnly
       ? prioritized.length
       : Number.parseInt(String(countChoice), 10) || 10;
 
@@ -324,12 +343,23 @@ export function createExamSession({
     selectedQuestions = shuffleArray(picked, rng);
   }
 
+  const unseenSelectedCount = selectedQuestions.filter(
+    (q) => (Number(questionAttempts?.[q.id]) || 0) === 0
+  ).length;
+  const blueprintShortfall = blueprintMeta
+    ? Math.max(0, (blueprintMeta.totalRequested || 0) - selectedQuestions.length)
+    : 0;
+
   const timerDurationSec = computeExamTimerDurationSec(selectedQuestions.length, timerMode);
   const timerEnabled = timerDurationSec > 0;
   const timerEndsAt = timerEnabled ? Number(now) + timerDurationSec * 1000 : null;
 
   return {
     ok: true,
+    totalAvailable: pool.length,
+    requestedCount: isMistakesOnly ? selectedQuestions.length : requestedCount,
+    unseenSelectedCount,
+    blueprintShortfall,
     exam: {
       isSavedExam: false,
       savedExamId: null,
@@ -642,6 +672,192 @@ export function createRetryWrongExamSession(exam, rng = Math.random) {
       flagged: new Set(),
       eliminated: {},
       shuffledOptionsCache: {},
+    },
+  };
+}
+
+export { normalizeLastCompletedExam };
+
+/**
+ * Derives a permutation order array mapping shuffled option texts back to `question.options` indices.
+ */
+function deriveOptionOrder(question, cachedShuffled) {
+  const rawOptions = Array.isArray(question?.options) ? question.options : [];
+  const fallback = rawOptions.map((_o, i) => i);
+  if (Array.isArray(cachedShuffled?.order) && cachedShuffled.order.length === rawOptions.length) {
+    return [...cachedShuffled.order];
+  }
+  if (
+    !Array.isArray(cachedShuffled?.options) ||
+    cachedShuffled.options.length !== rawOptions.length
+  ) {
+    return fallback;
+  }
+  const used = new Set();
+  const derived = [];
+  for (const text of cachedShuffled.options) {
+    const matchIdx = rawOptions.findIndex((origText, i) => origText === text && !used.has(i));
+    if (matchIdx === -1) return fallback;
+    used.add(matchIdx);
+    derived.push(matchIdx);
+  }
+  return derived;
+}
+
+/**
+ * Builds a compact, Firestore-compliant `lastCompletedExam` snapshot (~3.6 KB for 100 items)
+ * retaining question order, user answers, flagged indices, and option shuffle permutations.
+ */
+export function buildCompletedExamSnapshot(exam, graded, now = Date.now()) {
+  if (!exam || !Array.isArray(exam.questions) || exam.questions.length === 0) {
+    return null;
+  }
+
+  const questionIds = exam.questions.slice(0, 200).map((q) => String(q.id));
+  const totalCount = questionIds.length;
+  const userAnswers = {};
+  if (exam.userAnswers && typeof exam.userAnswers === 'object') {
+    for (const [k, v] of Object.entries(exam.userAnswers)) {
+      const idx = Math.floor(Number(k));
+      const ans = Math.floor(Number(v));
+      if (
+        Number.isInteger(idx) &&
+        idx >= 0 &&
+        idx < totalCount &&
+        Number.isInteger(ans) &&
+        ans >= 0
+      ) {
+        userAnswers[String(idx)] = ans;
+      }
+    }
+  }
+
+  const flaggedArr = Array.from(
+    exam.flagged instanceof Set ? exam.flagged : Array.isArray(exam.flagged) ? exam.flagged : []
+  )
+    .map((n) => Math.floor(Number(n)))
+    .filter((n) => Number.isInteger(n) && n >= 0 && n < totalCount)
+    .sort((a, b) => a - b);
+
+  const optionOrders = {};
+  exam.questions.slice(0, 200).forEach((q, idx) => {
+    optionOrders[String(idx)] = deriveOptionOrder(q, exam.shuffledOptionsCache?.[idx]);
+  });
+
+  const correctCount = Number(graded?.correctCount) || 0;
+  const scorePct =
+    typeof graded?.scorePct === 'number'
+      ? graded.scorePct
+      : totalCount > 0
+        ? Math.round((correctCount / totalCount) * 100)
+        : 0;
+
+  return normalizeLastCompletedExam({
+    completedAt: Math.max(1, Math.floor(Number(now) || Date.now())),
+    isBlueprint: Boolean(exam.isBlueprint),
+    isSavedExam: Boolean(exam.isSavedExam),
+    savedExamId: exam.savedExamId ? String(exam.savedExamId).slice(0, 128) : null,
+    savedExamTitle: exam.savedExamTitle ? String(exam.savedExamTitle).slice(0, 250) : null,
+    scorePct,
+    correctCount,
+    totalCount,
+    questionIds,
+    userAnswers,
+    flagged: flaggedArr,
+    optionOrders,
+  });
+}
+
+/**
+ * Hydrates a stored `lastCompletedExam` snapshot against the active question catalog so
+ * exam results, explanations, flagged badges, and shuffled option orders restore verbatim.
+ */
+export function hydrateCompletedExamSnapshot(snapshot, allQuestions = []) {
+  const normalized = normalizeLastCompletedExam(snapshot);
+  if (!normalized) {
+    return { ok: false, message: 'לא נמצא מבחן אחרון שמור לצפייה.' };
+  }
+
+  const byId = new Map(
+    (Array.isArray(allQuestions) ? allQuestions : [])
+      .filter((q) => q && q.id)
+      .map((q) => [String(q.id), q])
+  );
+
+  const questions = [];
+  const userAnswers = {};
+  const flaggedSet = new Set();
+  const shuffledOptionsCache = {};
+  const origFlaggedSet = new Set(normalized.flagged || []);
+  let missingCount = 0;
+  let recomputedCorrect = 0;
+
+  normalized.questionIds.forEach((qId, oldIdx) => {
+    const q = byId.get(String(qId));
+    if (!q) {
+      missingCount += 1;
+      return;
+    }
+    const newIdx = questions.length;
+    questions.push(q);
+
+    const restoredShuffled = restoreShuffledQuestionOptions(
+      q,
+      normalized.optionOrders?.[String(oldIdx)]
+    );
+    shuffledOptionsCache[newIdx] = restoredShuffled;
+
+    const oldChoice = normalized.userAnswers?.[String(oldIdx)];
+    if (oldChoice !== undefined && Number.isInteger(oldChoice) && oldChoice >= 0) {
+      userAnswers[newIdx] = oldChoice;
+      if (oldChoice === restoredShuffled.correctIndex) {
+        recomputedCorrect += 1;
+      }
+    }
+
+    if (origFlaggedSet.has(oldIdx)) {
+      flaggedSet.add(newIdx);
+    }
+  });
+
+  if (questions.length === 0) {
+    return {
+      ok: false,
+      message: 'המבחן האחרון כולל שאלות מהמאגר המלא ואינו זמין במצב הדגמה.',
+    };
+  }
+
+  const total = questions.length;
+  const correctCount = missingCount === 0 ? normalized.correctCount : recomputedCorrect;
+  const scorePct =
+    missingCount === 0
+      ? normalized.scorePct
+      : total > 0
+        ? Math.round((correctCount / total) * 100)
+        : 0;
+
+  return {
+    ok: true,
+    completedAt: normalized.completedAt,
+    missingCount,
+    correctCount,
+    total,
+    scorePct,
+    exam: {
+      isSavedExam: normalized.isSavedExam,
+      savedExamId: normalized.savedExamId,
+      savedExamTitle: normalized.savedExamTitle,
+      isBlueprint: normalized.isBlueprint,
+      blueprintMeta: null,
+      timerEnabled: false,
+      timerDurationSec: 0,
+      timerEndsAt: null,
+      questions,
+      currentIndex: 0,
+      userAnswers,
+      flagged: flaggedSet,
+      eliminated: {},
+      shuffledOptionsCache,
     },
   };
 }

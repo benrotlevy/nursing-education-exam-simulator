@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { EXAM_DOMAINS } from '../../app/js/config.js';
 import {
   allocateBlueprintCounts,
+  buildCompletedExamSnapshot,
   computeExamTimerDurationSec,
   formatExamCountdown,
   getExamTimerUrgency,
   createExamSession,
   ensureExamQuestionShuffle,
+  hydrateCompletedExamSnapshot,
   selectExamAnswer,
   toggleEliminateOption,
   toggleFlagQuestion,
@@ -307,5 +309,130 @@ describe('app/js/domain/exam-session.js — Exam Lifecycle & Grading (EXAM-01..E
     assert.equal(emptyHardRes.ok, false);
     assert.equal(emptyHardRes.reason, 'EMPTY_POOL');
     assert.match(emptyHardRes.message, /שאלות אתגר/);
+  });
+
+  it('supports unseenOnly mode while keeping savedExams quarantined and MISTAKES_ONLY intact', () => {
+    const sampleSubset = allQuestions.slice(0, 15);
+    const saved = [
+      {
+        id: 'saved_q_zone',
+        sourceName: 'Saved',
+        questionIds: [sampleSubset[0].id, sampleSubset[1].id],
+      },
+    ];
+    const attempts = {};
+    sampleSubset.slice(2, 10).forEach((q) => {
+      attempts[q.id] = 2;
+    });
+
+    const unseenRes = createExamSession({
+      allQuestions: sampleSubset,
+      savedExams: saved,
+      countChoice: '10',
+      unseenOnly: true,
+      questionAttempts: attempts,
+    });
+    assert.equal(unseenRes.ok, true);
+    assert.equal(unseenRes.exam.questions.length, 5);
+    assert.equal(unseenRes.requestedCount, 10);
+    assert.equal(unseenRes.unseenSelectedCount, 5);
+    for (const q of unseenRes.exam.questions) {
+      assert.equal(attempts[q.id] || 0, 0);
+      assert.notEqual(q.id, sampleSubset[0].id);
+      assert.notEqual(q.id, sampleSubset[1].id);
+    }
+
+    const allSeenAttempts = {};
+    sampleSubset.forEach((q) => {
+      allSeenAttempts[q.id] = 1;
+    });
+    const emptyUnseen = createExamSession({
+      allQuestions: sampleSubset,
+      savedExams: saved,
+      countChoice: '10',
+      unseenOnly: true,
+      questionAttempts: allSeenAttempts,
+    });
+    assert.equal(emptyUnseen.ok, false);
+    assert.equal(emptyUnseen.reason, 'EMPTY_POOL');
+
+    const mistakesOverride = createExamSession({
+      allQuestions: sampleSubset,
+      mistakes: new Set([sampleSubset[2].id]),
+      countChoice: 'MISTAKES_ONLY',
+      unseenOnly: true,
+      questionAttempts: allSeenAttempts,
+    });
+    assert.equal(mistakesOverride.ok, true);
+    assert.equal(mistakesOverride.exam.questions.length, 1);
+  });
+
+  it('builds and hydrates lastCompletedExam snapshots with exact optionOrders and flagged indices', () => {
+    let seeded = 17;
+    const rng = () => {
+      seeded = (seeded * 16807) % 2147483647;
+      return (seeded - 1) / 2147483646;
+    };
+
+    const startRes = createExamSession({
+      allQuestions,
+      countChoice: '10',
+      rng,
+    });
+    assert.equal(startRes.ok, true);
+
+    let exam = ensureExamQuestionShuffle(startRes.exam, 0, rng);
+    exam = ensureExamQuestionShuffle(exam, 1, rng);
+    const chosenOpt0 = exam.shuffledOptionsCache[0].correctIndex;
+    const wrongOpt1 = (exam.shuffledOptionsCache[1].correctIndex + 1) % 4;
+    exam = selectExamAnswer(exam, chosenOpt0, 0);
+    exam = selectExamAnswer(exam, wrongOpt1, 1);
+    exam = toggleFlagQuestion(exam, 0);
+    exam = toggleFlagQuestion(exam, 4);
+
+    const graded = gradeExamSession({
+      exam,
+      userStats: { totalAnswered: 0, totalCorrect: 0, examsCompleted: 0, categoryStats: {} },
+      now: 1733800123456,
+      rng,
+    });
+    const snapshot = buildCompletedExamSnapshot(graded.exam, graded, 1733800123456);
+    assert.ok(snapshot);
+    assert.equal(snapshot.completedAt, 1733800123456);
+    assert.equal(snapshot.totalCount, 10);
+    assert.deepEqual(snapshot.flagged, [0, 4]);
+    assert.deepEqual(snapshot.optionOrders['0'], graded.exam.shuffledOptionsCache[0].order);
+
+    const hydrated = hydrateCompletedExamSnapshot(snapshot, allQuestions);
+    assert.equal(hydrated.ok, true);
+    assert.equal(hydrated.total, 10);
+    assert.equal(hydrated.scorePct, graded.scorePct);
+    assert.equal(hydrated.correctCount, graded.correctCount);
+    assert.equal(hydrated.exam.flagged.has(0), true);
+    assert.equal(hydrated.exam.flagged.has(4), true);
+    assert.equal(hydrated.exam.userAnswers[0], chosenOpt0);
+    assert.deepEqual(
+      hydrated.exam.shuffledOptionsCache[0].options,
+      graded.exam.shuffledOptionsCache[0].options
+    );
+    assert.equal(
+      hydrated.exam.shuffledOptionsCache[0].correctIndex,
+      graded.exam.shuffledOptionsCache[0].correctIndex
+    );
+
+    const demoOnlyHydrate = hydrateCompletedExamSnapshot(
+      {
+        completedAt: 1000,
+        scorePct: 100,
+        correctCount: 1,
+        totalCount: 1,
+        questionIds: ['q_999999_only_full'],
+        userAnswers: { 0: 0 },
+        flagged: [],
+      },
+      allQuestions.slice(0, 5)
+    );
+    assert.equal(demoOnlyHydrate.ok, false);
+    assert.match(demoOnlyHydrate.message, /הדגמה/);
   });
 });

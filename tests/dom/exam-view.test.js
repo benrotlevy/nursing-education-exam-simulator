@@ -2,10 +2,12 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Window } from 'happy-dom';
 import {
+  applyExamReviewFilter,
   renderActiveExamQuestion,
   renderExamQuickGrid,
   renderExamResultsView,
   renderExamTimerBadge,
+  renderLastCompletedExamCard,
 } from '../../app/js/features/exam/exam-view.js';
 
 describe('app/js/features/exam/exam-view.js — Exam DOM Rendering (EXAM-03..EXAM-09)', () => {
@@ -203,5 +205,109 @@ describe('app/js/features/exam/exam-view.js — Exam DOM Rendering (EXAM-03..EXA
     assert.equal(val.textContent, '03:00');
     assert.equal(badge.classList.contains('is-warning'), false);
     assert.equal(badge.classList.contains('is-critical'), true);
+  });
+
+  it('renders #lastExamSummaryCard, flagged review badges, and filters exam review items', () => {
+    const window = new Window();
+    const document = window.document;
+    document.body.innerHTML = `
+      <div id="lastExamSummaryCard" hidden>
+        <div id="lastExamMetaText"></div>
+        <span id="lastExamScoreBadge"></span>
+        <span id="lastExamFlaggedBadge" hidden></span>
+      </div>
+      <div id="examReviewFilters">
+        <button id="btnReviewFilterAll" class="review-filter-btn active" aria-pressed="true">
+          <span id="reviewFilterAllCount">0</span>
+        </button>
+        <button id="btnReviewFilterWrong" class="review-filter-btn" aria-pressed="false">
+          <span id="reviewFilterWrongCount">0</span>
+        </button>
+        <button id="btnReviewFilterFlagged" class="review-filter-btn" aria-pressed="false">
+          <span id="reviewFilterFlaggedCount">0</span>
+        </button>
+      </div>
+      <p id="examReviewEmptyFilterNote" hidden></p>
+      <div id="savedExamResultsBanner"></div>
+      <div id="examReviewList"></div>
+    `;
+
+    renderLastCompletedExamCard({ document, lastCompletedExam: null });
+    assert.equal(document.getElementById('lastExamSummaryCard').hidden, true);
+
+    renderLastCompletedExamCard({
+      document,
+      lastCompletedExam: {
+        completedAt: 1733800000000,
+        isBlueprint: true,
+        scorePct: 50,
+        correctCount: 1,
+        totalCount: 2,
+        questionIds: ['q_001', 'q_002'],
+        flagged: [0],
+      },
+    });
+    assert.equal(document.getElementById('lastExamSummaryCard').hidden, false);
+    assert.match(document.getElementById('lastExamScoreBadge').textContent, /50%/);
+    assert.equal(document.getElementById('lastExamFlaggedBadge').hidden, false);
+    assert.match(document.getElementById('lastExamFlaggedBadge').textContent, /1/);
+
+    renderExamResultsView({
+      document,
+      exam: {
+        flagged: new Set([0]),
+        questions: [
+          {
+            id: 'q_001',
+            category: 'משוב',
+            question: 'שאלה 1',
+            options: ['א', 'ב', 'ג', 'ד'],
+            correctIndex: 0,
+            shortExplanation: 'הסבר',
+            detailedExplanation: '• הרציונל: א.',
+          },
+          {
+            id: 'q_002',
+            category: 'משוב',
+            question: 'שאלה 2',
+            options: ['א', 'ב', 'ג', 'ד'],
+            correctIndex: 0,
+            shortExplanation: 'הסבר',
+            detailedExplanation: '• הרציונל: א.',
+          },
+        ],
+        userAnswers: { 0: 0, 1: 1 },
+        shuffledOptionsCache: {
+          0: { options: ['א', 'ב', 'ג', 'ד'], correctIndex: 0 },
+          1: { options: ['א', 'ב', 'ג', 'ד'], correctIndex: 0 },
+        },
+      },
+      scorePct: 50,
+      correctCount: 1,
+      total: 2,
+      activeSavedExams: [],
+    });
+
+    assert.equal(document.getElementById('reviewFilterAllCount').textContent, '2');
+    assert.equal(document.getElementById('reviewFilterWrongCount').textContent, '1');
+    assert.equal(document.getElementById('reviewFilterFlaggedCount').textContent, '1');
+
+    const reviewItems = document.querySelectorAll('#examReviewList .review-item');
+    assert.equal(reviewItems[0].classList.contains('was-flagged'), true);
+    assert.ok(reviewItems[0].querySelector('.badge-flagged'));
+    assert.equal(reviewItems[1].querySelector('.badge-flagged'), null);
+
+    applyExamReviewFilter({ document, filter: 'FLAGGED' });
+    assert.equal(reviewItems[0].hidden, false);
+    assert.equal(reviewItems[1].hidden, true);
+    assert.equal(document.getElementById('examReviewEmptyFilterNote').hidden, true);
+
+    applyExamReviewFilter({ document, filter: 'WRONG' });
+    assert.equal(reviewItems[0].hidden, true);
+    assert.equal(reviewItems[1].hidden, false);
+
+    applyExamReviewFilter({ document, filter: 'ALL' });
+    assert.equal(reviewItems[0].hidden, false);
+    assert.equal(reviewItems[1].hidden, false);
   });
 });

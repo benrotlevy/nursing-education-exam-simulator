@@ -19,6 +19,7 @@ export function createInitialState() {
     mistakeTimestamps: {},
     savedExams: [],
     releasedSavedExams: {},
+    lastCompletedExam: null,
     userStats: {
       totalAnswered: 0,
       totalCorrect: 0,

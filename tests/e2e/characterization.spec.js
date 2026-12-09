@@ -101,6 +101,36 @@ test.describe('Characterization E2E Suite (Laptop, Tablet, Pixel 10 Pro XL, Gala
     await expect(page.locator('#examTimerBadge')).toBeHidden();
     await expect(page.locator('#resTotalCount')).toHaveText('10');
     await expect(page.locator('#examReviewList .expl-rationale-block').first()).toBeAttached();
+    await expect(page.locator('#examReviewList .review-item.was-flagged')).toHaveCount(1);
+    await expect(page.locator('#examReviewList .badge-flagged')).toHaveCount(1);
+
+    // Filter results to flagged questions only, then restore all
+    await page.locator('#btnReviewFilterFlagged').click();
+    await expect(page.locator('#examReviewList .review-item:visible')).toHaveCount(1);
+    await page.locator('#btnReviewFilterAll').click();
+    await expect(page.locator('#examReviewList .review-item:visible')).toHaveCount(10);
+
+    // Return to Exam Setup -> lastCompletedExam summary card persists across reload & rewatches cleanly
+    await page.locator('button[data-action="reset-exam-to-setup"]').click();
+    await expect(page.locator('#screenExamSetup')).toBeVisible();
+    await expect(page.locator('#lastExamSummaryCard')).toBeVisible();
+    await expect(page.locator('#lastExamFlaggedBadge')).toContainText('1');
+
+    await page.reload();
+    await expect(page.locator('#totalQuestionsHeader')).toContainText(
+      String(TOTAL_CATALOG_QUESTIONS)
+    );
+    await expect(page.locator('#lastExamSummaryCard')).toBeVisible();
+    await expect(page.locator('#lastExamFlaggedBadge')).toContainText('1');
+
+    await page.locator('#btnRewatchLastExam').click();
+    await expect(page.locator('#screenExamResults')).toBeVisible();
+    await expect(page.locator('#examReviewList .review-item')).toHaveCount(10);
+    await expect(page.locator('#examReviewList .badge-flagged')).toHaveCount(1);
+    const resultsOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    expect(resultsOverflow).toBe(false);
   });
 
   test('completes Study Mode flow and copies AI prompt without modal alerts [STUDY-01..05]', async ({

@@ -289,6 +289,8 @@ export function filterQuestionsPool({
   mistakesOnly = false,
   mistakes = new Set(),
   difficulty = 'ALL',
+  unseenOnly = false,
+  questionAttempts = {},
 } = {}) {
   let pool = getActiveQuestionPool(allQuestions, savedExams);
 
@@ -331,6 +333,10 @@ export function filterQuestionsPool({
 
   if (difficulty === 'HARD') {
     pool = pool.filter((q) => q.difficulty === 'hard');
+  }
+
+  if (unseenOnly && !mistakesOnly) {
+    pool = pool.filter((q) => (Number(questionAttempts?.[q.id]) || 0) === 0);
   }
 
   return pool;

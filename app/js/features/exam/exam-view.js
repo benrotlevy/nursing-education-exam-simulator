@@ -287,6 +287,106 @@ export function updateQuickGridActive({ document = globalThis.document, currentI
   });
 }
 
+export function renderLastCompletedExamCard({
+  document = globalThis.document,
+  lastCompletedExam = null,
+} = {}) {
+  const card = document?.getElementById('lastExamSummaryCard');
+  if (!card) return;
+
+  if (
+    !lastCompletedExam ||
+    !Array.isArray(lastCompletedExam.questionIds) ||
+    lastCompletedExam.questionIds.length === 0
+  ) {
+    card.hidden = true;
+    return;
+  }
+
+  card.hidden = false;
+
+  const typeLabel = lastCompletedExam.isSavedExam
+    ? `מבחן שמור${lastCompletedExam.savedExamTitle ? `: ${lastCompletedExam.savedExamTitle}` : ''}`
+    : lastCompletedExam.isBlueprint
+      ? 'סימולציית מבחן ממשלתי'
+      : 'מבחן תרגול';
+
+  let formattedDate = '';
+  if (lastCompletedExam.completedAt > 0) {
+    try {
+      formattedDate = new Intl.DateTimeFormat('he-IL', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      }).format(new Date(lastCompletedExam.completedAt));
+    } catch {
+      formattedDate = new Date(lastCompletedExam.completedAt).toLocaleDateString();
+    }
+  }
+
+  const metaEl = document?.getElementById('lastExamMetaText');
+  if (metaEl) {
+    metaEl.textContent = formattedDate ? `${typeLabel} • ${formattedDate}` : typeLabel;
+  }
+
+  const scoreEl = document?.getElementById('lastExamScoreBadge');
+  if (scoreEl) {
+    const pct = Number(lastCompletedExam.scorePct) || 0;
+    const correct = Number(lastCompletedExam.correctCount) || 0;
+    const total = Number(lastCompletedExam.totalCount) || lastCompletedExam.questionIds.length;
+    scoreEl.textContent = `ציון ${pct}% (${correct}/${total})`;
+  }
+
+  const flaggedEl = document?.getElementById('lastExamFlaggedBadge');
+  if (flaggedEl) {
+    const flaggedCount = Array.isArray(lastCompletedExam.flagged)
+      ? lastCompletedExam.flagged.length
+      : 0;
+    if (flaggedCount > 0) {
+      flaggedEl.hidden = false;
+      flaggedEl.textContent = `★ ${flaggedCount} סומנו לעיון`;
+    } else {
+      flaggedEl.hidden = true;
+      flaggedEl.textContent = '';
+    }
+  }
+}
+
+export function applyExamReviewFilter({ document = globalThis.document, filter = 'ALL' } = {}) {
+  const normalizedFilter = filter === 'WRONG' || filter === 'FLAGGED' ? filter : 'ALL';
+
+  const buttonMap = {
+    ALL: document?.getElementById('btnReviewFilterAll'),
+    WRONG: document?.getElementById('btnReviewFilterWrong'),
+    FLAGGED: document?.getElementById('btnReviewFilterFlagged'),
+  };
+  for (const [key, btn] of Object.entries(buttonMap)) {
+    if (!btn) continue;
+    const isActive = key === normalizedFilter;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+  }
+
+  const items = document?.querySelectorAll?.('#examReviewList .review-item') || [];
+  let visibleCount = 0;
+  items.forEach((item) => {
+    const isCorrect = item.getAttribute('data-review-correct') === 'true';
+    const isFlagged = item.getAttribute('data-review-flagged') === 'true';
+    const show =
+      normalizedFilter === 'ALL' ||
+      (normalizedFilter === 'WRONG' && !isCorrect) ||
+      (normalizedFilter === 'FLAGGED' && isFlagged);
+    item.hidden = !show;
+    if (show) visibleCount += 1;
+  });
+
+  const emptyNote = document?.getElementById('examReviewEmptyFilterNote');
+  if (emptyNote) {
+    emptyNote.hidden = items.length === 0 || visibleCount > 0;
+  }
+
+  return visibleCount;
+}
+
 export function renderExamResultsView({
   document = globalThis.document,
   exam,
@@ -294,6 +394,7 @@ export function renderExamResultsView({
   correctCount = 0,
   total = 0,
   questionAttempts = {},
+  activeSavedExams = null,
 } = {}) {
   const scoreValEl = document?.getElementById('resScoreVal');
   if (scoreValEl) scoreValEl.textContent = `${scorePct}%`;
@@ -358,7 +459,11 @@ export function renderExamResultsView({
 
   const banner = document?.getElementById('savedExamResultsBanner');
   if (banner) {
-    banner.style.display = exam?.isSavedExam && exam?.savedExamId ? 'flex' : 'none';
+    const stillExistsInSaved = Array.isArray(activeSavedExams)
+      ? activeSavedExams.some((s) => s.id === exam?.savedExamId)
+      : true;
+    banner.style.display =
+      exam?.isSavedExam && exam?.savedExamId && stillExistsInSaved ? 'flex' : 'none';
   }
 
   renderExamReviewList({ document, exam, questionAttempts });
@@ -373,12 +478,23 @@ export function renderExamReviewList({
   if (!list || !exam || !Array.isArray(exam.questions)) return;
 
   const domainShortByName = new Map(EXAM_DOMAINS.map((d) => [d.name, d.shortName]));
+  let wrongCount = 0;
+  let flaggedCount = 0;
 
   const cardsHtml = exam.questions
     .map((q, idx) => {
       const userChoice = exam.userAnswers?.[idx];
       const shuffledData = exam.shuffledOptionsCache?.[idx] || getShuffledQuestionOptions(q);
       const isCorrect = userChoice !== undefined && userChoice === shuffledData.correctIndex;
+      const isFlagged = Boolean(
+        exam.flagged &&
+        (typeof exam.flagged.has === 'function'
+          ? exam.flagged.has(idx)
+          : Array.isArray(exam.flagged) && exam.flagged.includes(idx))
+      );
+
+      if (!isCorrect) wrongCount += 1;
+      if (isFlagged) flaggedCount += 1;
 
       const statusText = isCorrect
         ? '<span class="u-text-success u-fw-800">✔ תשובה נכונה</span>'
@@ -388,6 +504,9 @@ export function renderExamReviewList({
         getQuestionAttemptCount(q.id, questionAttempts)
       );
       const attemptBadgeHtml = `<span class="badge badge-attempts ${attemptBadge.isUnseen ? 'is-unseen' : 'is-practiced'}">${escapeHTML(attemptBadge.text)}</span>`;
+      const flaggedBadgeHtml = isFlagged
+        ? ' <span class="badge badge-flagged">★ סומן לעיון</span>'
+        : '';
 
       const optionsHtml = shuffledData.options
         .map((opt, oIdx) => {
@@ -421,9 +540,9 @@ export function renderExamReviewList({
         : `שאלה ${idx + 1} &bull; ${escapeHTML(q.category)}${srcPart}${diffPart}`;
 
       return `
-        <div class="review-item ${isCorrect ? 'was-correct' : 'was-wrong'}">
+        <div class="review-item ${isCorrect ? 'was-correct' : 'was-wrong'}${isFlagged ? ' was-flagged' : ''}" data-review-correct="${isCorrect ? 'true' : 'false'}" data-review-flagged="${isFlagged ? 'true' : 'false'}">
           <div class="review-item-header">
-            <span class="review-item-meta">${metaLabel} ${attemptBadgeHtml}</span>
+            <span class="review-item-meta">${metaLabel} ${attemptBadgeHtml}${flaggedBadgeHtml}</span>
             ${statusText}
           </div>
           <div class="review-item-question">${escapeHTML(q.question)}</div>
@@ -438,4 +557,13 @@ export function renderExamReviewList({
     .join('');
 
   list.innerHTML = cardsHtml;
+
+  const allCountEl = document?.getElementById('reviewFilterAllCount');
+  if (allCountEl) allCountEl.textContent = String(exam.questions.length);
+  const wrongCountEl = document?.getElementById('reviewFilterWrongCount');
+  if (wrongCountEl) wrongCountEl.textContent = String(wrongCount);
+  const flaggedCountEl = document?.getElementById('reviewFilterFlaggedCount');
+  if (flaggedCountEl) flaggedCountEl.textContent = String(flaggedCount);
+
+  applyExamReviewFilter({ document, filter: 'ALL' });
 }
