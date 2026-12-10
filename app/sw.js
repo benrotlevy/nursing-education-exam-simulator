@@ -5,7 +5,7 @@
  */
 
 const CACHE_PREFIX = 'nursing-exam-sim-';
-const CACHE_NAME = `${CACHE_PREFIX}v2.12.2`;
+const CACHE_NAME = `${CACHE_PREFIX}v2.12.3`;
 const NETWORK_TIMEOUT_MS = 4000;
 
 const CORE_ASSETS = [

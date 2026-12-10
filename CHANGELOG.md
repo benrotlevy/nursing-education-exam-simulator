@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.12.3] - 2026-12-10
+
+### Improved
+
+- **Pedagogical Explanation Upgrade on `q_161` (Avital Report `4aBGKqWM3wqwfyAvDNrw`)**:
+  - Kept the authentic `4.6.18` stem (`"מה המכשול העיקרי בקרב סטודנטים מרקע אתני שונה?"`), all 4 options, and `correctIndex: 0` (`"קושי בתקשורת"`) verbatim while upgrading `shortExplanation` and `detailedExplanation`.
+  - Clarified explicitly that intercultural communication barriers extend beyond language fluency (covering non-verbal codes, communication with clinical authority, feedback interpretation, and clinical terminology) and added per-distractor bullets with verbatim option prefixes explaining why social difficulty (`"קושי חברתי"`) is secondary.
+  - Rebuilt & AES-256-GCM re-encrypted [`app/data/questions.enc.json`](app/data/questions.enc.json) + [`app/data/questions-demo.json`](app/data/questions-demo.json) and bumped [`app/sw.js`](app/sw.js) cache to `nursing-exam-sim-v2.12.3`.
+
+---
+
 ## [2.12.2] - 2026-12-10
 
 ### Improved & Fixed
