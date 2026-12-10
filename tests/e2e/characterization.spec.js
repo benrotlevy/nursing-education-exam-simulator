@@ -163,11 +163,21 @@ test.describe('Characterization E2E Suite (Laptop, Tablet, Pixel 10 Pro XL, Gala
       'true'
     );
     await expect(page.locator('#studyExplanationBox')).toBeHidden();
+
+    // Clicking the eliminated option text or rail border must NOT accidentally answer or reveal
+    await expect(firstStudyOption.locator('.option-select-area')).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    await firstStudyOption.locator('.option-select-area').click({ force: true });
+    await expect(page.locator('#studyExplanationBox')).toBeHidden();
+    await expect(page.locator('#appGlobalToast')).toContainText('אפשרות זו פסולה');
+
     await firstStudyOption.locator('.btn-eliminate-option').click();
     await expect(firstStudyOption).not.toHaveClass(/eliminated/);
 
-    // Click first study option
-    await firstStudyOption.click();
+    // Click first study option select area
+    await firstStudyOption.locator('.option-select-area').click();
     await expect(page.locator('#studyExplanationBox')).toBeVisible();
     await expect(page.locator('#studyOptionsContainer .btn-eliminate-option')).toHaveCount(0);
 

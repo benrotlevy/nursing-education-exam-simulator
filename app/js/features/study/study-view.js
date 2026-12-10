@@ -223,8 +223,9 @@ export function renderStudyQuestionView({
       item.className = 'option-item';
       item.id = `studyOpt_${optIdx}`;
 
-      let badgeHtml;
+      const letter = OPTION_LETTERS[optIdx] || String(optIdx + 1);
       if (isAnswered) {
+        let badgeHtml;
         item.classList.add('disabled');
         if (optIdx === shuffledData.correctIndex) {
           item.classList.add('correct');
@@ -235,35 +236,44 @@ export function renderStudyQuestionView({
         } else {
           badgeHtml = '<span class="option-status-badge badge-distractor">✕ מסיח שגוי</span>';
         }
+        item.innerHTML = `
+          <div class="option-letter">${escapeHTML(letter)}</div>
+          <div class="option-content">${escapeHTML(optText)}</div>
+          ${badgeHtml}
+        `;
       } else {
         const isEliminated = eliminatedSet.has(optIdx);
         if (isEliminated) {
           item.classList.add('eliminated');
         }
-        item.tabIndex = 0;
-        item.setAttribute('role', 'button');
-        item.setAttribute('data-action', 'answer-study-option');
-        item.setAttribute('data-index', String(optIdx));
-        badgeHtml = `<button
-          type="button"
-          class="btn-eliminate-option"
-          data-action="toggle-eliminate-study-option"
-          data-index="${optIdx}"
-          aria-pressed="${isEliminated ? 'true' : 'false'}"
-          title="${isEliminated ? 'בטל פסילת מסיח' : 'פסול מסיח (סימון קו חוצה)'}"
-          aria-label="${isEliminated ? 'בטל פסילת מסיח' : 'פסול מסיח'}"
-        >
-          <span class="eliminate-icon" aria-hidden="true">${isEliminated ? '↩' : '✕'}</span>
-          <span class="eliminate-label">${isEliminated ? 'בטל' : 'פסול'}</span>
-        </button>`;
+        item.innerHTML = `
+          <div
+            class="option-select-area"
+            role="button"
+            tabindex="0"
+            data-action="answer-study-option"
+            data-index="${optIdx}"
+            aria-disabled="${isEliminated ? 'true' : 'false'}"
+          >
+            <div class="option-letter">${escapeHTML(letter)}</div>
+            <div class="option-content">${escapeHTML(optText)}</div>
+          </div>
+          <div class="option-eliminate-rail">
+            <button
+              type="button"
+              class="btn-eliminate-option"
+              data-action="toggle-eliminate-study-option"
+              data-index="${optIdx}"
+              aria-pressed="${isEliminated ? 'true' : 'false'}"
+              title="${isEliminated ? 'בטל פסילת מסיח' : 'פסול מסיח (סימון קו חוצה)'}"
+              aria-label="${isEliminated ? 'בטל פסילת מסיח' : 'פסול מסיח'}"
+            >
+              <span class="eliminate-icon" aria-hidden="true">${isEliminated ? '↩' : '✕'}</span>
+              <span class="eliminate-label">${isEliminated ? 'בטל' : 'פסול'}</span>
+            </button>
+          </div>
+        `;
       }
-
-      const letter = OPTION_LETTERS[optIdx] || String(optIdx + 1);
-      item.innerHTML = `
-        <div class="option-letter">${escapeHTML(letter)}</div>
-        <div class="option-content">${escapeHTML(optText)}</div>
-        ${badgeHtml}
-      `;
       container.appendChild(item);
     });
   }

@@ -182,9 +182,18 @@ export function createStudyController({
 
   function answerStudyQuestion(selectedOptIdx) {
     const state = store.getState();
+    const curIdx = state.currentStudy?.currentIndex ?? 0;
+    const optNum = Number(selectedOptIdx);
+    if (state.currentStudy?.userAnswers?.[curIdx] !== undefined) {
+      return false;
+    }
+    if (state.currentStudy?.eliminated?.[curIdx]?.has(optNum)) {
+      toast?.showToast('אפשרות זו פסולה — לחץ על ↩ כדי לבטל פסילה לפני בחירה.');
+      return false;
+    }
     const result = answerStudyDomain({
       study: state.currentStudy,
-      selectedOptionIndex: Number(selectedOptIdx),
+      selectedOptionIndex: optNum,
       userStats: state.userStats,
       mistakes: state.mistakes,
       mistakeTimestamps: state.mistakeTimestamps,

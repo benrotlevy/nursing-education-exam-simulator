@@ -294,6 +294,16 @@ describe('tests/dom/study-filters.test.js — Study Filter Dynamic Re-indexing &
     );
     assert.equal(app.store.getState().currentStudy.eliminated[0].has(0), true);
 
+    // Clicking outer wrapper, rail dead-zone, or eliminated select area must NOT reveal answer
+    afterElimOpt.click();
+    afterElimOpt.querySelector('.option-eliminate-rail').click();
+    afterElimOpt.querySelector('.option-select-area').click();
+    assert.equal(
+      document.getElementById('studyExplanationBox').classList.contains('visible'),
+      false
+    );
+    assert.ok(document.getElementById('appGlobalToast').textContent.includes('אפשרות זו פסולה'));
+
     // Un-eliminate
     afterElimBtn.click();
     assert.equal(
@@ -303,8 +313,8 @@ describe('tests/dom/study-filters.test.js — Study Filter Dynamic Re-indexing &
       false
     );
 
-    // Answering the question reveals feedback and removes eliminate buttons
-    document.querySelector('#studyOptionsContainer .option-item').click();
+    // Answering via .option-select-area reveals feedback and removes eliminate buttons
+    document.querySelector('#studyOptionsContainer .option-item .option-select-area').click();
     assert.equal(
       document.getElementById('studyExplanationBox').classList.contains('visible'),
       true

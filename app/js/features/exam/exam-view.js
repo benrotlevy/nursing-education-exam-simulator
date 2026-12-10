@@ -159,8 +159,6 @@ export function renderActiveExamQuestion({ document = globalThis.document, exam 
     shuffledData.options.forEach((optText, optIdx) => {
       const item = document.createElement('div');
       item.className = 'option-item';
-      item.setAttribute('data-action', 'select-exam-option');
-      item.setAttribute('data-index', String(optIdx));
 
       const isSelected = exam.userAnswers?.[exam.currentIndex] === optIdx;
       if (isSelected) {
@@ -171,26 +169,33 @@ export function renderActiveExamQuestion({ document = globalThis.document, exam 
         item.classList.add('eliminated');
       }
 
-      item.tabIndex = 0;
-      item.setAttribute('role', 'button');
-      item.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-
       const letter = OPTION_LETTERS[optIdx] || String(optIdx + 1);
       item.innerHTML = `
-        <div class="option-letter">${escapeHTML(letter)}</div>
-        <div class="option-content">${escapeHTML(optText)}</div>
-        <button
-          type="button"
-          class="btn-eliminate-option"
-          data-action="toggle-eliminate-option"
+        <div
+          class="option-select-area"
+          role="button"
+          tabindex="0"
+          data-action="select-exam-option"
           data-index="${optIdx}"
-          aria-pressed="${isEliminated ? 'true' : 'false'}"
-          title="${isEliminated ? 'בטל פסילת מסיח' : 'פסול מסיח (סימון קו חוצה)'}"
-          aria-label="${isEliminated ? 'בטל פסילת מסיח' : 'פסול מסיח'}"
+          aria-pressed="${isSelected ? 'true' : 'false'}"
         >
-          <span class="eliminate-icon" aria-hidden="true">${isEliminated ? '↩' : '✕'}</span>
-          <span class="eliminate-label">${isEliminated ? 'בטל' : 'פסול'}</span>
-        </button>
+          <div class="option-letter">${escapeHTML(letter)}</div>
+          <div class="option-content">${escapeHTML(optText)}</div>
+        </div>
+        <div class="option-eliminate-rail">
+          <button
+            type="button"
+            class="btn-eliminate-option"
+            data-action="toggle-eliminate-option"
+            data-index="${optIdx}"
+            aria-pressed="${isEliminated ? 'true' : 'false'}"
+            title="${isEliminated ? 'בטל פסילת מסיח' : 'פסול מסיח (סימון קו חוצה)'}"
+            aria-label="${isEliminated ? 'בטל פסילת מסיח' : 'פסול מסיח'}"
+          >
+            <span class="eliminate-icon" aria-hidden="true">${isEliminated ? '↩' : '✕'}</span>
+            <span class="eliminate-label">${isEliminated ? 'בטל' : 'פסול'}</span>
+          </button>
+        </div>
       `;
       container.appendChild(item);
     });

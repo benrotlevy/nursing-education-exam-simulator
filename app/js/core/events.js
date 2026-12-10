@@ -63,7 +63,7 @@ export function onAction(root, actionMap) {
       const isActivatable =
         tagName === 'button' ||
         role === 'button' ||
-        actionEl.classList?.contains('option-item') ||
+        actionEl.classList?.contains('option-select-area') ||
         actionEl.classList?.contains('grid-q-btn');
 
       if (isActivatable) {
@@ -73,9 +73,10 @@ export function onAction(root, actionMap) {
     }
   });
 
-  // Ensure dynamic option-item and quick-grid elements have tabindex="0" and role="button" for assistive technologies
+  // Ensure dynamic option-select-area and quick-grid elements have tabindex="0" and role="button" for assistive technologies
   if (typeof MutationObserver !== 'undefined' && root && typeof root.nodeType === 'number') {
-    const isTarget = (node) => node.matches?.('.option-item') || node.matches?.('.grid-q-btn');
+    const isTarget = (node) =>
+      node.matches?.('.option-select-area') || node.matches?.('.grid-q-btn');
 
     const enhance = (el) => {
       if (el && el.nodeType === 1) {
@@ -84,7 +85,7 @@ export function onAction(root, actionMap) {
           if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
         }
         const items = el.querySelectorAll?.(
-          '.option-item:not([tabindex]), .grid-q-btn:not([tabindex])'
+          '.option-select-area:not([tabindex]), .grid-q-btn:not([tabindex])'
         );
         if (items) {
           items.forEach((item) => {

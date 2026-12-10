@@ -39,20 +39,51 @@
 
 .option-item {
   display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 16px 18px;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
   background: #f8fafc;
   border: 2px solid var(--border);
   border-radius: var(--radius-md);
-  cursor: pointer;
+  cursor: default;
+  overflow: hidden;
   transition: all 0.2s ease;
   position: relative;
   user-select: none;
 }
 
-.option-item:hover {
+.option-select-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 18px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.option-item:not(.selected):not(.disabled) .option-select-area:hover {
   background: #f1f5f9;
+}
+
+.option-select-area:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.option-eliminate-rail {
+  display: flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  border-inline-start: 1px solid #e2e8f0;
+  padding-inline-start: 6px;
+  background: #f1f5f9;
+}
+
+.option-item:hover {
   border-color: #cbd5e1;
 }
 
@@ -118,14 +149,25 @@
 }
 
 .option-item.disabled {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 18px;
   cursor: default;
 }
 
 /* Eliminated State */
 .option-item.eliminated {
-  opacity: 0.45;
   background: #f1f5f9;
   border-color: #e2e8f0;
+}
+
+.option-item.eliminated .option-select-area {
+  opacity: 0.45;
+}
+
+#studyOptionsContainer .option-item.eliminated .option-select-area {
+  cursor: not-allowed;
 }
 
 .option-item.eliminated .option-content {
@@ -139,10 +181,14 @@
   border-color: #cbd5e1;
 }
 
+.option-item.eliminated .option-eliminate-rail {
+  background: #fee2e2;
+  border-inline-start-color: #fca5a5;
+}
+
 .option-item.eliminated .btn-eliminate-option {
   background: #fee2e2;
   color: #dc2626;
-  border-color: #fca5a5;
   opacity: 1;
 }
 
@@ -577,8 +623,9 @@
     line-height: 1.55;
     margin-bottom: 18px;
   }
-  .option-item {
-    padding: 12px 14px;
+  .option-select-area,
+  .option-item.disabled {
+    padding: 12px 12px;
     gap: 10px;
   }
   .option-letter {
@@ -612,8 +659,12 @@
 }
 
 @media (max-width: 420px) {
-  .option-item {
-    gap: 10px;
-    padding: 12px;
+  .option-select-area,
+  .option-item.disabled {
+    gap: 8px;
+    padding: 12px 10px;
+  }
+  .option-eliminate-rail {
+    padding-inline-start: 5px;
   }
 }

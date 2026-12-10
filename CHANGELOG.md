@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.12.2] - 2026-12-10
+
+### Improved & Fixed
+
+- **Split Option Card Layout with Full-Height `פסול` Rail & Eliminated-Option Safety Lock (Mobile Galaxy S25 Mis-Tap Fix)**:
+  - **Eliminated Accidental Answer Reveals in Exam & Study Modes ([`study-view.js`](app/js/features/study/study-view.js), [`exam-view.js`](app/js/features/exam/exam-view.js), [`events.js`](app/js/core/events.js), [`exam.css`](app/styles/features/exam.css), [`buttons.css`](app/styles/components/buttons.css))**: Refactored `.option-item` from a single clickable box containing a small nested corner circle into two physically separated zones: `.option-select-area` (the answer text & letter badge on the right) and a non-clickable `5–6px` vertical divider/buffer + flush full-height `.option-eliminate-rail` containing `.btn-eliminate-option` on the far left (with the `פסול`/`בטל` label kept visible even below `420px`). Zero answer-card padding exists above, below, or outside the eliminate rail on Samsung Galaxy S25 (`360px`–`412px`) and `320px` viewports.
+  - **Study-Mode Eliminated-Option Lock ([`study-controller.js`](app/js/features/study/study-controller.js))**: Tapping the text of an already crossed-out (`eliminated`) option in Study Mode no longer immediately submits and reveals the answer; a friendly toast reminds the user to tap `↩` (`בטל`) first if they want to select it.
+  - Bumped [`app/sw.js`](app/sw.js) cache to `nursing-exam-sim-v2.12.2` and added DOM + E2E tests in [`study-filters.test.js`](tests/dom/study-filters.test.js), [`accessibility.spec.js`](tests/e2e/accessibility.spec.js), [`characterization.spec.js`](tests/e2e/characterization.spec.js), and [`responsive-stress.spec.js`](tests/e2e/responsive-stress.spec.js).
+
+---
+
 ## [2.12.1] - 2026-12-10
 
 ### Fixed

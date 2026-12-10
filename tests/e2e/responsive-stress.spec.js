@@ -120,20 +120,22 @@ test.describe('UX-01: Ultra-Narrow Viewport (320px) & Viewport Rotation Stress',
 
         for (let i = 0; i < studyCount; i++) {
           const item = studyOptionItems.nth(i);
-          const content = item.locator('.option-content');
+          const itemBox = await item.boundingBox();
+          const selectArea = item.locator('.option-select-area');
           const elimBtn = item.locator('.btn-eliminate-option');
           const elimBox = await elimBtn.boundingBox();
-          const contentBox = await content.boundingBox();
+          const selectBox = await selectArea.boundingBox();
+          expect(itemBox).toBeTruthy();
           expect(elimBox, `Study eliminate button ${i} bounding box must exist`).toBeTruthy();
-          expect(contentBox).toBeTruthy();
+          expect(selectBox).toBeTruthy();
           expect(elimBox.width).toBeGreaterThanOrEqual(44);
           expect(elimBox.height).toBeGreaterThanOrEqual(44);
+          expect(elimBox.height).toBeGreaterThanOrEqual(itemBox.height - 6);
 
           const overlapsX =
-            contentBox.x < elimBox.x + elimBox.width && contentBox.x + contentBox.width > elimBox.x;
+            selectBox.x < elimBox.x + elimBox.width && selectBox.x + selectBox.width > elimBox.x;
           const overlapsY =
-            contentBox.y < elimBox.y + elimBox.height &&
-            contentBox.y + contentBox.height > elimBox.y;
+            selectBox.y < elimBox.y + elimBox.height && selectBox.y + selectBox.height > elimBox.y;
           expect(overlapsX && overlapsY).toBe(false);
         }
       });

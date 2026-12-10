@@ -291,33 +291,36 @@
   line-height: 1;
 }
 
-/* Option Elimination (Strikethrough Tool in Exam & Study Modes) */
+/* Option Elimination (Full-Height Rail in Exam & Study Modes) */
 .btn-eliminate-option {
   position: relative;
   background: #ffffff;
-  border: 1px solid #cbd5e1;
+  border: none;
   color: #64748b;
-  border-radius: 9999px;
-  min-height: 32px;
-  padding: 4px 10px;
+  border-radius: 0;
+  min-width: 68px;
+  min-height: 48px;
+  padding: 8px 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  font-size: 0.78rem;
+  gap: 5px;
+  font-size: 0.8rem;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-  margin-inline-start: auto;
-  align-self: center;
-  flex-shrink: 0;
-  transition: all 0.15s ease;
-  opacity: 0.92;
+  align-self: stretch;
+  flex: 1;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+  opacity: 0.95;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 .eliminate-icon {
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   line-height: 1;
 }
 
@@ -325,20 +328,9 @@
   line-height: 1;
 }
 
-.btn-eliminate-option::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  min-width: 44px;
-  min-height: 44px;
-}
-
 .btn-eliminate-option:hover {
   background: #fee2e2;
   color: #dc2626;
-  border-color: #fca5a5;
   opacity: 1;
 }
 
@@ -362,13 +354,16 @@
     height: 15px;
   }
   .btn-eliminate-option {
-    min-width: 46px;
-    min-height: 46px;
-    height: 46px;
-    padding: 0 10px;
-    border-radius: 9999px;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 54px;
+    min-height: 52px;
+    height: auto;
+    width: auto;
+    padding: 8px 6px;
+    border-radius: 0;
     box-sizing: border-box;
-    font-size: 0.78rem;
+    font-size: 0.74rem;
   }
   .btn-copy-ai {
     padding: 6px 12px;
@@ -391,14 +386,14 @@
     gap: 4px;
   }
   .btn-eliminate-option {
-    width: 46px;
-    height: 46px;
-    min-width: 46px;
-    min-height: 46px;
-    padding: 0;
-    border-radius: 50%;
-  }
-  .btn-eliminate-option .eliminate-label {
-    display: none;
+    width: auto;
+    height: auto;
+    min-width: 50px;
+    min-height: 50px;
+    padding: 8px 4px;
+    border-radius: 0;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.72rem;
   }
 }

@@ -76,12 +76,13 @@ test.describe('A11Y-02: Full Keyboard-Only Navigation Workflow (E2E)', () => {
     await expect(page.locator('#examProgressCount')).toContainText('1 מתוך 10');
 
     // 3. Navigate options and select first option using keyboard
-    // Per WCAG 2.1 Principle 2 & Standard 05-HTML-A11Y-RTL, answer options must have tabindex="0" and receive keyboard focus
+    // Per WCAG 2.1 Principle 2 & Standard 05-HTML-A11Y-RTL, .option-select-area must have tabindex="0" and receive keyboard focus
     await page.keyboard.press('Tab');
     const firstOption = page.locator('#examOptionsContainer .option-item').first();
+    const firstSelectArea = firstOption.locator('.option-select-area');
     await expect(
-      firstOption,
-      'Option item must be navigable and focusable via keyboard (tabindex="0")'
+      firstSelectArea,
+      'Option select area must be navigable and focusable via keyboard (tabindex="0")'
     ).toBeFocused();
 
     await page.keyboard.press('Space');
