@@ -373,6 +373,13 @@ describe('Step 5 Data Integrity & Schema Verification (DATA-01..DATA-05)', () =>
         false,
         `[${label}] Unstripped literature source line on ${q.id}`
       );
+      assert.strictEqual(
+        /(?:^|[^\u0590-\u05FF])אפשרות\s*(?:[1-4]|[א-ד](?![\u0590-\u05FF]))/.test(
+          q.detailedExplanation
+        ),
+        false,
+        `[${label}] Hardcoded option number reference found in explanation of ${q.id}`
+      );
       assert.ok(
         q.difficulty === undefined || q.difficulty === 'hard',
         `[${label}] Invalid difficulty on ${q.id}: ${q.difficulty}`

@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.12.1] - 2026-12-10
+
+### Fixed
+
+- **Distractor Clarity & Shuffled-Explanation Alignment (`q_935`, `q_759`, `q_811` & 56 Active Explanations)**:
+  - Resolved Avital's report on `q_935` (`DK0ejnBbmRX388oHY8aC`): restored explicit exclusivity in Option 3 (`"להגביל את שיבוץ הסטודנטים... תוך הימנעות משיבוץ למטופלים מרקע דומה"`) and prefixed all 3 `• ניתוח המסיחים:` bullets with verbatim opening quotes of each distractor (`correctIndex: 1` unchanged).
+  - Fixed two sibling `v2.10.0` over-softened distractors (`q_759` Options 2–3 and `q_811` Option 3) with verbatim quoted distractor explanations while keeping `correctIndex` unchanged.
+  - Stripped stale hardcoded parenthesized option numbers (`(אפשרות 1)`–`(אפשרות 4)`) across all `56` affected active explanations so explanations never clash with shuffled `א/ב/ג/ד` order, and added a hardcoded-option-number regression guard in [`tests/data/questions.schema.test.js`](tests/data/questions.schema.test.js).
+  - Rebuilt & AES-256-GCM re-encrypted [`app/data/questions.enc.json`](app/data/questions.enc.json) + [`app/data/questions-demo.json`](app/data/questions-demo.json) and bumped [`app/sw.js`](app/sw.js) cache to `nursing-exam-sim-v2.12.1`.
+
+---
+
 ## [2.12.0] - 2026-12-10
 
 ### Added
